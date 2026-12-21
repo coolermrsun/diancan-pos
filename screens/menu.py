@@ -14,7 +14,7 @@ from database.db import (
     delete_menu_item, search_menu_items
 )
 
-# ─── Shared style constants ────────────────────────────────────────────────────
+# ─── 公共样式常量 ──────────────────────────────────────────────────────────────
 
 BG     = (0.08, 0.08, 0.10, 1)
 CARD   = (0.12, 0.13, 0.16, 1)
@@ -48,7 +48,7 @@ def show_popup(title, message):
     content = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(12))
     content.add_widget(Label(text=message, color=TEXT, font_size=dp(13),
                              halign='center', size_hint_y=None, height=dp(80)))
-    btn = styled_btn('OK', bg=ACCENT)
+    btn = styled_btn('确定', bg=ACCENT)
     content.add_widget(btn)
     p = Popup(title=title, content=content,
               size_hint=(0.85, None), height=dp(200),
@@ -58,7 +58,7 @@ def show_popup(title, message):
     p.open()
 
 
-# ─── Menu Item Row ─────────────────────────────────────────────────────────────
+# ─── 菜品行控件 ────────────────────────────────────────────────────────────────
 
 class MenuItemRow(BoxLayout):
     def __init__(self, item, on_edit, on_delete, **kwargs):
@@ -80,7 +80,7 @@ class MenuItemRow(BoxLayout):
         self.add_widget(name_lbl)
 
         self.add_widget(Label(
-            text=f"Rs {item['price']:.2f}", font_size=dp(13),
+            text=f"¥{item['price']:.2f}", font_size=dp(13),
             color=ACCENT, size_hint_x=0.25
         ))
 
@@ -105,7 +105,7 @@ class MenuItemRow(BoxLayout):
         self._rect.size = self.size
 
 
-# ─── Menu Screen ───────────────────────────────────────────────────────────────
+# ─── 菜单管理页 ────────────────────────────────────────────────────────────────
 
 class MenuScreen(Screen):
     def __init__(self, **kwargs):
@@ -119,30 +119,30 @@ class MenuScreen(Screen):
         root.bind(pos=lambda i, v: setattr(self._bg, 'pos', v),
                   size=lambda i, v: setattr(self._bg, 'size', v))
 
-        # Title
+        # 标题
         root.add_widget(Label(
-            text='[b]Menu Management[/b]', markup=True,
+            text='[b]菜单管理[/b]', markup=True,
             font_size=dp(20), color=ACCENT,
             size_hint_y=None, height=dp(46), halign='left'
         ))
 
-        # ── Add / Edit form ────────────────────────────────────────────────────
+        # ── 添加 / 编辑表单 ───────────────────────────────────────────────────
         form_box = BoxLayout(orientation='vertical', size_hint_y=None,
                              height=dp(165), spacing=dp(6))
         form_box.add_widget(Label(
-            text='[b]Add / Edit Item[/b]', markup=True,
+            text='[b]添加 / 编辑菜品[/b]', markup=True,
             font_size=dp(13), color=ACCENT,
             size_hint_y=None, height=dp(24), halign='left'
         ))
-        self.inp_name  = styled_input('Item Name')
-        self.inp_price = styled_input('Price (Rs)', input_type='number')
+        self.inp_name  = styled_input('菜品名称')
+        self.inp_price = styled_input('价格（元）', input_type='number')
         form_box.add_widget(self.inp_name)
         form_box.add_widget(self.inp_price)
 
         btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        self.btn_add    = styled_btn('➕ Add',    bg=GREEN)
-        self.btn_update = styled_btn('✔ Update',  bg=ACCENT)
-        self.btn_clear  = styled_btn('✖ Clear',   bg=GREY)
+        self.btn_add    = styled_btn('➕ 添加',  bg=GREEN)
+        self.btn_update = styled_btn('✔ 更新',  bg=ACCENT)
+        self.btn_clear  = styled_btn('✖ 清空',  bg=GREY)
 
         self.btn_update.disabled = True
         self.btn_add.bind(on_press=lambda *_: self.do_add())
@@ -155,12 +155,12 @@ class MenuScreen(Screen):
         form_box.add_widget(btn_row)
         root.add_widget(form_box)
 
-        # ── Search ────────────────────────────────────────────────────────────
-        self.search_inp = styled_input('🔍 Search items…')
+        # ── 搜索 ──────────────────────────────────────────────────────────────
+        self.search_inp = styled_input('🔍 搜索菜品…')
         self.search_inp.bind(text=self._on_search)
         root.add_widget(self.search_inp)
 
-        # ── Item list ─────────────────────────────────────────────────────────
+        # ── 菜品列表 ──────────────────────────────────────────────────────────
         scroll = ScrollView()
         self.item_list = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
         self.item_list.bind(minimum_height=self.item_list.setter('height'))
@@ -177,7 +177,7 @@ class MenuScreen(Screen):
         items = data if data is not None else get_menu_items()
         if not items:
             self.item_list.add_widget(Label(
-                text='No menu items yet. Add one above.',
+                text='还没有菜品，请在上方添加。',
                 color=SUBTEXT, font_size=dp(14),
                 size_hint_y=None, height=dp(60)
             ))
@@ -212,21 +212,21 @@ class MenuScreen(Screen):
         self.btn_update.disabled = False
 
     def _on_delete(self, item):
-        """Show confirmation popup then delete."""
+        """弹出确认框后删除。"""
         content = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(10))
         content.add_widget(Label(
-            text=f"Delete '{item['item_name']}'?",
+            text=f"删除“{item['item_name']}”？",
             color=TEXT, font_size=dp(14), halign='center',
             size_hint_y=None, height=dp(50)
         ))
         btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        btn_yes = styled_btn('Yes, Delete', bg=DANGER)
-        btn_no  = styled_btn('Cancel',      bg=GREY)
+        btn_yes = styled_btn('确认删除', bg=DANGER)
+        btn_no  = styled_btn('取消',    bg=GREY)
         btn_row.add_widget(btn_yes)
         btn_row.add_widget(btn_no)
         content.add_widget(btn_row)
 
-        p = Popup(title='Confirm Delete', content=content,
+        p = Popup(title='确认删除', content=content,
                   size_hint=(0.80, None), height=dp(180),
                   background_color=CARD, title_color=TEXT,
                   separator_color=DANGER)
@@ -237,7 +237,7 @@ class MenuScreen(Screen):
             if success:
                 self.load_items()
             else:
-                show_popup('Error', msg)
+                show_popup('错误', msg)
 
         btn_yes.bind(on_press=confirm)
         btn_no.bind(on_press=p.dismiss)
@@ -247,12 +247,12 @@ class MenuScreen(Screen):
         name  = self.inp_name.text.strip()
         price_str = self.inp_price.text.strip()
         if not name or not price_str:
-            show_popup('Validation', 'Both name and price are required.')
+            show_popup('校验', '菜名和价格均为必填项。')
             return None, None
         try:
             price = float(price_str)
         except ValueError:
-            show_popup('Validation', 'Price must be a valid number.')
+            show_popup('校验', '价格必须是有效的数字。')
             return None, None
         return name, price
 
@@ -262,10 +262,10 @@ class MenuScreen(Screen):
             return
         success, msg = add_menu_item(name, price)
         if success:
-            show_popup('Success', msg)
+            show_popup('成功', msg)
             self.clear_form()
         else:
-            show_popup('Error', msg)
+            show_popup('错误', msg)
 
     def do_update(self):
         if not self._editing_id:
@@ -275,7 +275,7 @@ class MenuScreen(Screen):
             return
         success, msg = update_menu_item(self._editing_id, name, price)
         if success:
-            show_popup('Updated', msg)
+            show_popup('已更新', msg)
             self.clear_form()
         else:
-            show_popup('Error', msg)
+            show_popup('错误', msg)

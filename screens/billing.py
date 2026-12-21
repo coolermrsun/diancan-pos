@@ -16,18 +16,18 @@ from database.db import get_menu_items, get_settings, save_bill
 from receipt import generate_receipt
 import printer
 
-# ─── Colours & style constants ──────────────────────────────────────────────────
+# ─── 颜色与样式常量 ────────────────────────────────────────────────────────────
 
 BG       = (0.08, 0.08, 0.10, 1)
 CARD     = (0.12, 0.13, 0.16, 1)
-ACCENT   = (0.12, 0.33, 0.55, 1)      # Blue
-ACCENT2  = (0.16, 0.65, 0.27, 1)      # Green
-DANGER   = (0.86, 0.20, 0.21, 1)      # Red
+ACCENT   = (0.12, 0.33, 0.55, 1)      # 蓝色
+ACCENT2  = (0.16, 0.65, 0.27, 1)      # 绿色
+DANGER   = (0.86, 0.20, 0.21, 1)      # 红色
 TEXT     = (0.95, 0.95, 0.95, 1)
 SUBTEXT  = (0.65, 0.65, 0.70, 1)
-PURPLE   = (0.44, 0.25, 0.55, 1)      # Purple
-ORANGE   = (0.85, 0.45, 0.08, 1)      # Orange
-ROW_BG   = (0.16, 0.17, 0.20, 1)      # Lighter card for item rows
+PURPLE   = (0.44, 0.25, 0.55, 1)      # 紫色
+ORANGE   = (0.85, 0.45, 0.08, 1)      # 橙色
+ROW_BG   = (0.16, 0.17, 0.20, 1)      # 明细行的浅色卡片背景
 
 
 class RoundedButton(Button):
@@ -107,7 +107,7 @@ def show_popup(title, message):
         text=message, color=TEXT, font_size=dp(14),
         size_hint_y=None, height=dp(80), halign='center'
     ))
-    btn = styled_btn('OK', bg=ACCENT)
+    btn = styled_btn('确定', bg=ACCENT)
     content.add_widget(btn)
     p = Popup(
         title=title,
@@ -122,7 +122,7 @@ def show_popup(title, message):
     p.open()
 
 
-# ─── Order item row widget ─────────────────────────────────────────────────────
+# ─── 订单明细行控件 ─────────────────────────────────────────────────────────────
 
 class OrderItemRow(BoxLayout):
     def __init__(self, item_data, on_qty_change, on_remove, **kwargs):
@@ -143,7 +143,7 @@ class OrderItemRow(BoxLayout):
         name_lbl.bind(size=name_lbl.setter('text_size'))
 
         price_lbl = Label(
-            text=f"Rs {item_data['price']:.0f} each", font_size=dp(11), color=SUBTEXT,
+            text=f"单价 ¥{item_data['price']:.0f}", font_size=dp(11), color=SUBTEXT,
             halign='left', valign='middle', size_hint_y=0.4
         )
         price_lbl.bind(size=price_lbl.setter('text_size'))
@@ -177,14 +177,14 @@ class OrderItemRow(BoxLayout):
         self.add_widget(qty_box)
 
         subtotal_lbl = Label(
-            text=f"Rs {item_data['subtotal']:.0f}", font_size=dp(13), bold=True,
+            text=f"¥{item_data['subtotal']:.0f}", font_size=dp(13), bold=True,
             color=ACCENT, halign='right', valign='middle', size_hint_x=0.2
         )
         subtotal_lbl.bind(size=subtotal_lbl.setter('text_size'))
         self.add_widget(subtotal_lbl)
 
         btn_del = RoundedButton(
-            text='X', bg_color=DANGER, radius=6, size_hint_x=None, width=dp(32),
+            text='✕', bg_color=DANGER, radius=6, size_hint_x=None, width=dp(32),
             height=dp(32), pos_hint={'center_y': 0.5}, font_size=dp(12), bold=True
         )
         btn_del.bind(on_press=lambda *_: on_remove(item_data))
@@ -195,12 +195,12 @@ class OrderItemRow(BoxLayout):
         self._bg_rect.size = instance.size
 
 
-# ─── Menu item tile ────────────────────────────────────────────────────────────
+# ─── 菜单菜品磁贴 ──────────────────────────────────────────────────────────────
 
 class MenuTile(Button):
     def __init__(self, item, on_tap, **kwargs):
         super().__init__(
-            text=f"[b]{item['item_name']}[/b]\n[size=11]Rs {item['price']:.0f}[/size]",
+            text=f"[b]{item['item_name']}[/b]\n[size=11]¥{item['price']:.0f}[/size]",
             markup=True,
             background_normal='',
             background_color=(0, 0, 0, 0),
@@ -236,7 +236,7 @@ class MenuTile(Button):
             self.rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(10)])
 
 
-# ─── Billing Screen ────────────────────────────────────────────────────────────
+# ─── 收银页 ────────────────────────────────────────────────────────────────────
 
 class BillingScreen(Screen):
     def __init__(self, **kwargs):
@@ -247,23 +247,23 @@ class BillingScreen(Screen):
         self.menu_data = []
         self.settings = {}
 
-        # ── Root layout ────────────────────────────────────────────────────────
-        # The layout has 4 tiers added to root in order:
-        #   1. header_card   (size_hint_y=None) — restaurant name
-        #   2. body          (size_hint_y=1)    — scrollable menu + order list
-        #   3. summary_row   (size_hint_y=None) — totals, ALWAYS VISIBLE
-        #   4. btn_row       (size_hint_y=None) — action buttons, ALWAYS VISIBLE
+        # ── 根布局 ────────────────────────────────────────────────────────────
+        # 根布局从上到下依次添加 4 层：
+        #   1. header_card   (size_hint_y=None) —— 餐厅名称
+        #   2. body          (size_hint_y=1)    —— 可滚动的菜单 + 订单列表
+        #   3. summary_row   (size_hint_y=None) —— 金额汇总，始终可见
+        #   4. btn_row       (size_hint_y=None) —— 操作按钮，始终可见
         #
-        # Kivy allocates space to fixed-height (size_hint_y=None) children
-        # FIRST, then gives all remaining space to size_hint_y=1 children.
-        # This guarantees tiers 3 and 4 are never pushed off screen.
+        # Kivy 先为固定高度（size_hint_y=None）的子控件分配空间，
+        # 再把剩余空间全部分配给 size_hint_y=1 的子控件。
+        # 这保证第 3、4 层永远不会被挤出屏幕。
         root = BoxLayout(orientation='vertical', padding=[dp(8), dp(6)], spacing=dp(6))
         with root.canvas.before:
             Color(*BG)
             self._bg_rect = Rectangle(pos=root.pos, size=root.size)
         root.bind(pos=self._update_bg, size=self._update_bg)
 
-        # ── Tier 1: Header ─────────────────────────────────────────────────────
+        # ── 第 1 层：顶部标题栏 ────────────────────────────────────────────────
         header_card = BoxLayout(orientation='horizontal', padding=[dp(12), dp(8)],
                                 size_hint_y=None, height=dp(50))
         with header_card.canvas.before:
@@ -273,29 +273,29 @@ class BillingScreen(Screen):
                          size=lambda i, v: setattr(self.header_bg, 'size', v))
 
         self.title_label = Label(
-            text='[b]Restaurant POS[/b]', markup=True,
+            text='[b]点餐收银[/b]', markup=True,
             font_size=dp(18), color=ACCENT, halign='left', valign='middle'
         )
         self.title_label.bind(size=self.title_label.setter('text_size'))
         header_card.add_widget(self.title_label)
 
         lbl_billing_indicator = Label(
-            text='Billing', font_size=dp(14), bold=True, color=TEXT,
+            text='收银', font_size=dp(14), bold=True, color=TEXT,
             halign='right', valign='middle', size_hint_x=None, width=dp(80)
         )
         lbl_billing_indicator.bind(size=lbl_billing_indicator.setter('text_size'))
         header_card.add_widget(lbl_billing_indicator)
         root.add_widget(header_card)
 
-        # ── Body: Left panel (42%) + Right panel (58%) ────────────────────────
+        # ── 主体：左面板（50%）+ 右面板（50%）────────────────────────────────
         body = BoxLayout(orientation='horizontal', spacing=dp(8), size_hint_y=1)
 
         # ══════════════════════════════════════════════════════════════════════
-        # LEFT PANEL (50%) — Customer Info & Menu Items
+        # 左面板（50%）—— 顾客信息与菜单
         # ══════════════════════════════════════════════════════════════════════
         left_panel = BoxLayout(orientation='vertical', size_hint_x=0.5, spacing=dp(6))
 
-        # ── 1. Customer Info (collapsible) ─────────────────────────────────
+        # ── 1. 顾客信息（可折叠）──────────────────────────────────────────
         cust_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(4))
         cust_box.bind(minimum_height=cust_box.setter('height'))
         with cust_box.canvas.before:
@@ -306,13 +306,13 @@ class BillingScreen(Screen):
 
         cust_header = BoxLayout(size_hint_y=None, height=dp(36), padding=[dp(8), 0])
         self.title_cust = Label(
-            text='[b]Cust. Info[/b] (Walk-in)', markup=True,
+            text='[b]顾客信息[/b]（散客）', markup=True,
             font_size=dp(12), color=TEXT, halign='left', valign='middle',
             shorten=True, shorten_from='right'
         )
         self.title_cust.bind(size=self.title_cust.setter('text_size'))
         self.btn_toggle_cust = Button(
-            text='Show', size_hint_x=None, width=dp(55),
+            text='展开', size_hint_x=None, width=dp(55),
             background_normal='', background_color=(0, 0, 0, 0), color=ACCENT,
             font_size=dp(11), bold=True
         )
@@ -323,9 +323,9 @@ class BillingScreen(Screen):
 
         self.cust_inputs = GridLayout(cols=1, size_hint_y=None, spacing=dp(4), padding=[dp(8), dp(4)])
         self.cust_inputs.bind(minimum_height=self.cust_inputs.setter('height'))
-        self.inp_name    = styled_input('Customer Name')
-        self.inp_phone   = styled_input('Phone (11 digits)', input_type='number')
-        self.inp_address = styled_input('Address')
+        self.inp_name    = styled_input('顾客姓名')
+        self.inp_phone   = styled_input('手机号（11 位）', input_type='number')
+        self.inp_address = styled_input('地址')
         self.cust_inputs.add_widget(self.inp_name)
         self.cust_inputs.add_widget(self.inp_phone)
         self.cust_inputs.add_widget(self.inp_address)
@@ -335,7 +335,7 @@ class BillingScreen(Screen):
         cust_box.add_widget(self.cust_inputs)
         left_panel.add_widget(cust_box)
 
-        # ── 2. Menu Items Header & Search ───────────────────────────
+        # ── 2. 菜单标题与搜索 ─────────────────────────────────────────────
         menu_header = BoxLayout(size_hint_y=None, height=dp(36), padding=[dp(8), 0])
         with menu_header.canvas.before:
             Color(*CARD)
@@ -344,13 +344,13 @@ class BillingScreen(Screen):
                          size=lambda i, v: setattr(self._menu_hdr_bg, 'size', v))
         
         lbl_menu = Label(
-            text='[b]Menu Items[/b]', markup=True,
+            text='[b]菜单菜品[/b]', markup=True,
             font_size=dp(12), color=TEXT, halign='left', valign='middle'
         )
         lbl_menu.bind(size=lbl_menu.setter('text_size'))
         
         self.lbl_total_items = Label(
-            text='Total Items: 0', font_size=dp(11), color=SUBTEXT,
+            text='菜品总数：0', font_size=dp(11), color=SUBTEXT,
             size_hint_x=None, width=dp(100), halign='right', valign='middle'
         )
         self.lbl_total_items.bind(size=self.lbl_total_items.setter('text_size'))
@@ -359,11 +359,11 @@ class BillingScreen(Screen):
         menu_header.add_widget(self.lbl_total_items)
         left_panel.add_widget(menu_header)
 
-        self.menu_search = styled_input('Search menu...')
+        self.menu_search = styled_input('搜索菜单...')
         self.menu_search.bind(text=self._on_menu_search_change)
         left_panel.add_widget(self.menu_search)
 
-        # ── 3. Menu Grid (Fills remaining height) ───────────────────────────
+        # ── 3. 菜单网格（占满剩余高度）──────────────────────────────────────
         menu_scroll = ScrollView(size_hint_y=1)
         self.menu_grid = GridLayout(cols=1, spacing=dp(6), size_hint_y=None)
         self.menu_grid.bind(minimum_height=self.menu_grid.setter('height'))
@@ -374,13 +374,13 @@ class BillingScreen(Screen):
         body.add_widget(left_panel)
 
         # ══════════════════════════════════════════════════════════════════════
-        # RIGHT PANEL (50%) — Current Order, Summary, and Action Buttons
+        # 右面板（50%）—— 当前订单、汇总与操作按钮
         # ══════════════════════════════════════════════════════════════════════
         order_panel = BoxLayout(orientation='vertical', size_hint_x=0.5, spacing=dp(6))
         
-        # ── 1. Current Order List (Scrollable) ───────────────────────────
+        # ── 1. 当前订单列表（可滚动）───────────────────────────────────────
         order_panel.add_widget(Label(
-            text='[b]Current Order[/b]', markup=True,
+            text='[b]当前订单[/b]', markup=True,
             font_size=dp(13), color=ACCENT,
             size_hint_y=None, height=dp(20), halign='center'
         ))
@@ -391,7 +391,7 @@ class BillingScreen(Screen):
         self.order_scroll.add_widget(self.order_list)
         order_panel.add_widget(self.order_scroll)
 
-        # ── 2. Order Summary card ───────────────────────────────────────────
+        # ── 2. 订单汇总卡片 ─────────────────────────────────────────────────
         self.summary_card = BoxLayout(
             orientation='vertical',
             padding=[dp(8), dp(6)], spacing=dp(4),
@@ -408,23 +408,23 @@ class BillingScreen(Screen):
         )
 
         lbl_sum_title = Label(
-            text="[b]Order Summary[/b]", markup=True, font_size=dp(12), color=ACCENT,
+            text="[b]订单汇总[/b]", markup=True, font_size=dp(12), color=ACCENT,
             size_hint_y=None, height=dp(16), halign='left'
         )
         lbl_sum_title.bind(size=lbl_sum_title.setter('text_size'))
         self.summary_card.add_widget(lbl_sum_title)
 
         row_subtotal = BoxLayout(size_hint_y=None, height=dp(16))
-        lbl_sub = Label(text="Subtotal", color=SUBTEXT, font_size=dp(11), halign='left')
+        lbl_sub = Label(text="小计", color=SUBTEXT, font_size=dp(11), halign='left')
         lbl_sub.bind(size=lbl_sub.setter('text_size'))
         row_subtotal.add_widget(lbl_sub)
-        self.lbl_subtotal = Label(text="Rs 0.00", color=TEXT, font_size=dp(11), halign='right')
+        self.lbl_subtotal = Label(text="¥0.00", color=TEXT, font_size=dp(11), halign='right')
         self.lbl_subtotal.bind(size=self.lbl_subtotal.setter('text_size'))
         row_subtotal.add_widget(self.lbl_subtotal)
         self.summary_card.add_widget(row_subtotal)
 
         row_delivery = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
-        lbl_del = Label(text="Delivery", color=SUBTEXT, font_size=dp(11),
+        lbl_del = Label(text="配送费", color=SUBTEXT, font_size=dp(11),
                         halign='left', size_hint_x=0.5)
         lbl_del.bind(size=lbl_del.setter('text_size'))
         row_delivery.add_widget(lbl_del)
@@ -434,7 +434,7 @@ class BillingScreen(Screen):
         self.summary_card.add_widget(row_delivery)
 
         row_service = BoxLayout(size_hint_y=None, height=dp(24), spacing=dp(6))
-        lbl_srv = Label(text="Service", color=SUBTEXT, font_size=dp(11),
+        lbl_srv = Label(text="服务费", color=SUBTEXT, font_size=dp(11),
                         halign='left', size_hint_x=0.5)
         lbl_srv.bind(size=lbl_srv.setter('text_size'))
         row_service.add_widget(lbl_srv)
@@ -444,21 +444,21 @@ class BillingScreen(Screen):
         self.summary_card.add_widget(row_service)
 
         row_total = BoxLayout(size_hint_y=None, height=dp(22))
-        lbl_gt = Label(text="Grand Total", color=TEXT, font_size=dp(13), bold=True, halign='left')
+        lbl_gt = Label(text="总计", color=TEXT, font_size=dp(13), bold=True, halign='left')
         lbl_gt.bind(size=lbl_gt.setter('text_size'))
         row_total.add_widget(lbl_gt)
-        self.lbl_grand_total = Label(text="Rs 0.00", color=ACCENT, font_size=dp(14), bold=True, halign='right')
+        self.lbl_grand_total = Label(text="¥0.00", color=ACCENT, font_size=dp(14), bold=True, halign='right')
         self.lbl_grand_total.bind(size=self.lbl_grand_total.setter('text_size'))
         row_total.add_widget(self.lbl_grand_total)
         self.summary_card.add_widget(row_total)
 
         order_panel.add_widget(self.summary_card)
 
-        # ── 3. Action Buttons (Clear & Print) ───────────────────────────────
+        # ── 3. 操作按钮（清空与保存打印）────────────────────────────────────
         button_row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(40), spacing=dp(6))
         
         btn_clear = RoundedButton(
-            text='Clear', bg_color=DANGER,
+            text='清空', bg_color=DANGER,
             size_hint_x=0.35, size_hint_y=None, height=dp(40),
             font_size=dp(13), bold=True
         )
@@ -466,7 +466,7 @@ class BillingScreen(Screen):
         button_row.add_widget(btn_clear)
 
         btn_save_bill = RoundedButton(
-            text='Save & Print', bg_color=ACCENT2,
+            text='保存并打印', bg_color=ACCENT2,
             size_hint_x=0.65, size_hint_y=None, height=dp(40),
             font_size=dp(13), bold=True
         )
@@ -475,7 +475,7 @@ class BillingScreen(Screen):
         
         order_panel.add_widget(button_row)
 
-        # ── 5. Bottom padding (ensures buttons never touch the NavBar) ──────
+        # ── 5. 底部留白（确保按钮不贴住底部导航栏）─────────────────────────
         order_panel.add_widget(Label(size_hint_y=None, height=dp(80)))
 
         body.add_widget(order_panel)
@@ -493,14 +493,14 @@ class BillingScreen(Screen):
 
     def refresh_data(self):
         self.settings = get_settings()
-        rest_name = self.settings.get('restaurant_name', 'Restaurant POS')
+        rest_name = self.settings.get('restaurant_name', '点餐收银')
         self.title_label.text = f'[b]{rest_name}[/b]'
         self.menu_data = get_menu_items()
 
         self.inp_delivery.text = str(self.settings.get('default_delivery_charge', 0.0))
         self.inp_service.text = str(self.settings.get('default_service_charge', 0.0))
 
-        self.lbl_total_items.text = f"Total Items: {len(self.menu_data)}"
+        self.lbl_total_items.text = f"菜品总数：{len(self.menu_data)}"
 
         self._build_menu_grid(self.menu_data)
 
@@ -515,14 +515,14 @@ class BillingScreen(Screen):
             self.cust_inputs.height = dp(120)
             self.cust_inputs.opacity = 1
             self.cust_inputs.disabled = False
-            self.btn_toggle_cust.text = 'Hide'
-            self.title_cust.text = '[b]Cust. Info[/b]'
+            self.btn_toggle_cust.text = '收起'
+            self.title_cust.text = '[b]顾客信息[/b]'
         else:
             self.cust_inputs.height = 0
             self.cust_inputs.opacity = 0
             self.cust_inputs.disabled = True
-            self.btn_toggle_cust.text = 'Show'
-            self.title_cust.text = '[b]Cust. Info[/b] (Walk-in)'
+            self.btn_toggle_cust.text = '展开'
+            self.title_cust.text = '[b]顾客信息[/b]（散客）'
 
     def _on_menu_search_change(self, instance, text):
         Clock.unschedule(self._do_menu_search)
@@ -540,7 +540,7 @@ class BillingScreen(Screen):
         self.menu_grid.clear_widgets()
         if not items:
             self.menu_grid.add_widget(Label(
-                text='No items found', color=SUBTEXT,
+                text='未找到菜品', color=SUBTEXT,
                 font_size=dp(13), size_hint_y=None, height=dp(40)
             ))
             return
@@ -593,7 +593,7 @@ class BillingScreen(Screen):
 
         if not self.current_items:
             lbl_empty = Label(
-                text='No items added yet\nTap a menu item to start an order',
+                text='尚未添加菜品\n点击菜单菜品开始点单',
                 color=SUBTEXT, font_size=dp(13), halign='center', valign='middle',
                 size_hint_y=None, height=dp(100)
             )
@@ -613,11 +613,11 @@ class BillingScreen(Screen):
 
         self.grand_total = self.subtotal_amount + del_charge + srv_charge
 
-        self.lbl_subtotal.text = f"Rs {self.subtotal_amount:.2f}"
-        self.lbl_grand_total.text = f"Rs {self.grand_total:.2f}"
+        self.lbl_subtotal.text = f"¥{self.subtotal_amount:.2f}"
+        self.lbl_grand_total.text = f"¥{self.grand_total:.2f}"
 
     def clear_form(self):
-        """Clears the current order. Only called when user explicitly presses Clear Order."""
+        """清空当前订单。仅在用户明确点击清空时调用。"""
         self.inp_name.text = ''
         self.inp_phone.text = ''
         self.inp_address.text = ''
@@ -625,31 +625,31 @@ class BillingScreen(Screen):
         self.cust_inputs.height = 0
         self.cust_inputs.opacity = 0
         self.cust_inputs.disabled = True
-        self.btn_toggle_cust.text = 'Show'
-        self.title_cust.text = '[b]Cust. Info[/b] (Walk-in)'
+        self.btn_toggle_cust.text = '展开'
+        self.title_cust.text = '[b]顾客信息[/b]（散客）'
         self._refresh_order_list()
 
     def _validate_and_collect(self):
         if not self.current_items:
-            show_popup('Empty Bill', 'Please add at least one item.')
+            show_popup('空账单', '请至少添加一道菜品。')
             return None
-        cust_name  = self.inp_name.text.strip() or 'Walk-in Customer'
+        cust_name  = self.inp_name.text.strip() or '散客'
         cust_phone = self.inp_phone.text.strip()
         cust_addr  = self.inp_address.text.strip()
         if cust_phone and (not cust_phone.isdigit() or len(cust_phone) != 11):
-            show_popup('Validation Error', 'Phone must be exactly 11 digits.')
+            show_popup('校验错误', '手机号必须为 11 位数字。')
             return None
         return cust_name, cust_phone, cust_addr
 
     def process_save_bill(self, silent=False):
         """
-        Save & Print Bill flow:
-          1. Validate inputs
-          2. Save to SQLite database
-          3. Generate PDF receipt to Documents/RestaurantPOS/Receipts/
-          4. Print to Bluetooth thermal printer
-          5. Show success/error popup
-          Order is NOT cleared — only clear_form() does that.
+        保存并打印账单流程：
+          1. 校验输入
+          2. 保存到 SQLite 数据库
+          3. 在 Documents/RestaurantPOS/Receipts/ 下生成 PDF 小票
+          4. 通过蓝牙发送到热敏打印机
+          5. 显示成功/错误弹窗
+        不会清空订单 —— 只有 clear_form() 才清空。
         """
         data = self._validate_and_collect()
         if not data:
@@ -660,7 +660,7 @@ class BillingScreen(Screen):
             del_charge = float(self.inp_delivery.text.strip() or '0')
             srv_charge = float(self.inp_service.text.strip() or '0')
         except ValueError:
-            show_popup('Validation Error', 'Charges must be valid numbers.')
+            show_popup('校验错误', '费用必须是有效的数字。')
             return None
 
         try:
@@ -683,10 +683,10 @@ class BillingScreen(Screen):
             if not silent:
                 printer_mac = self.settings.get('printer_mac', '')
                 if not printer_mac:
-                    msg = f"Bill #{bill_id} saved.\nPDF generated at:\n{filepath}\n\nNo printer selected in Settings."
+                    msg = f"账单 #{bill_id} 已保存。\nPDF 已生成至：\n{filepath}\n\n设置中尚未选择打印机。"
                     if not pdf_saved:
-                        msg += "\nWarning: PDF file may not have saved correctly."
-                    show_popup('Bill Saved (No Printer)', msg)
+                        msg += "\n警告：PDF 文件可能未正确保存。"
+                    show_popup('账单已保存（未配置打印机）', msg)
                 else:
                     success, error_msg = printer.print_bill(
                         printer_mac, bill_id, bill_date, bill_time,
@@ -696,18 +696,18 @@ class BillingScreen(Screen):
                     )
                     
                     if success:
-                        msg = f"Bill #{bill_id} saved and printed.\nPDF Location:\n{filepath}"
+                        msg = f"账单 #{bill_id} 已保存并打印。\nPDF 位置：\n{filepath}"
                         if not pdf_saved:
-                            msg += "\nWarning: PDF file may not have saved correctly."
-                        show_popup('Success', msg)
+                            msg += "\n警告：PDF 文件可能未正确保存。"
+                        show_popup('成功', msg)
                     else:
-                        msg = f"Bill #{bill_id} saved.\nPDF Location:\n{filepath}\n\nPrinter Error:\n{error_msg}"
-                        show_popup('Printer Error', msg)
+                        msg = f"账单 #{bill_id} 已保存。\nPDF 位置：\n{filepath}\n\n打印机错误：\n{error_msg}"
+                        show_popup('打印机错误', msg)
 
             return bill_id, bill_date, bill_time, cust_name, cust_phone, cust_addr, del_charge, srv_charge
 
         except Exception as e:
             import traceback
             traceback.print_exc()
-            show_popup('Error', f'Failed to save or generate receipt:\n{e}')
+            show_popup('错误', f'保存或生成小票失败：\n{e}')
             return None

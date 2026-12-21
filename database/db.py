@@ -5,9 +5,9 @@ from datetime import datetime, timedelta
 
 def _get_db_dir():
     """
-    Returns the directory where restaurant.db should be stored.
-    - On Android (Kivy): uses the App's user_data_dir (writable app-private storage)
-    - On Desktop (dev): uses the directory of this script
+    返回 restaurant.db 应存放的目录。
+    - 安卓端（Kivy）：使用应用的 user_data_dir（可写的应用私有存储目录）
+    - 桌面端（开发调试）：使用本脚本所在目录
     """
     try:
         from kivy.app import App
@@ -24,7 +24,7 @@ def get_db_path():
 
 
 def get_connection():
-    """Returns a connection to the SQLite database."""
+    """返回一个 SQLite 数据库连接。"""
     db_path = get_db_path()
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = sqlite3.connect(db_path)
@@ -35,9 +35,9 @@ def get_connection():
 
 def initialize_database():
     """
-    Creates all tables if they do not exist.
-    Seeds default settings and cleanup date on first run.
-    No external SQL files — fully self-contained.
+    若数据表不存在则创建。
+    首次运行时写入默认设置和清理日期。
+    不使用外部 SQL 文件 —— 全部自包含。
     """
     conn = get_connection()
     try:
@@ -59,7 +59,7 @@ def initialize_database():
             )
         """)
         
-        # Migrate RestaurantSettings
+        # 迁移 RestaurantSettings 表结构
         cols = [row[1] for row in c.execute("PRAGMA table_info(RestaurantSettings)").fetchall()]
         if 'default_delivery_charge' not in cols:
             c.execute("ALTER TABLE RestaurantSettings ADD COLUMN default_delivery_charge REAL DEFAULT 0")
@@ -105,7 +105,7 @@ def initialize_database():
             )
         """)
         
-        # Migrate Bills
+        # 迁移 Bills 表结构
         cols = [row[1] for row in c.execute("PRAGMA table_info(Bills)").fetchall()]
         if 'subtotal_amount' not in cols:
             c.execute("ALTER TABLE Bills ADD COLUMN subtotal_amount REAL DEFAULT 0")
@@ -133,7 +133,7 @@ def initialize_database():
             )
         """)
 
-        # Seed default data on first run
+        # 首次运行时写入默认数据
         c.execute("SELECT COUNT(*) as count FROM LastCleanup")
         if c.fetchone()['count'] == 0:
             today = datetime.now().strftime("%Y-%m-%d")
@@ -145,7 +145,7 @@ def initialize_database():
                 """INSERT INTO RestaurantSettings 
                    (restaurant_name, address, phone, logo_path, default_delivery_charge, default_service_charge, history_retention_days, admin_pin, custom_receipt_message, printer_mac) 
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                ("Restaurant Name", "Your Address Here", "+1 555-0100", "", 0.0, 0.0, 1, "2580", "", "")
+                ("餐厅名称", "在此填写地址", "+1 555-0100", "", 0.0, 0.0, 1, "2580", "", "")
             )
 
         conn.commit()
@@ -157,11 +157,11 @@ def initialize_database():
 
 
 def perform_daily_cleanup():
-    """Wrapper that calls perform_history_cleanup to reuse settings-based retention logic on startup."""
+    """包装函数：调用 perform_history_cleanup，复用基于设置的历史保留清理逻辑。"""
     perform_history_cleanup()
 
 
-# ─── Settings ────────────────────────────────────────────────────────────────
+# ─── 设置 ──────────────────────────────────────────────────────────────────────
 
 def get_settings():
     conn = get_connection()
@@ -198,7 +198,7 @@ def save_settings(name, address, phone, logo_path, delivery_charge=0.0, service_
         conn.close()
 
 
-# ─── Menu ─────────────────────────────────────────────────────────────────────
+# ─── 菜单 ──────────────────────────────────────────────────────────────────────
 
 def get_menu_items():
     conn = get_connection()
@@ -226,9 +226,9 @@ def add_menu_item(name, price):
         c = conn.cursor()
         c.execute("INSERT INTO Menu (item_name, price) VALUES (?, ?)", (name, float(price)))
         conn.commit()
-        return True, "Item added successfully."
+        return True, "菜品添加成功。"
     except sqlite3.IntegrityError:
-        return False, "Item already exists."
+        return False, "该菜品已存在。"
     except Exception as e:
         return False, str(e)
     finally:
@@ -241,9 +241,9 @@ def update_menu_item(item_id, name, price):
         c = conn.cursor()
         c.execute("UPDATE Menu SET item_name=?, price=? WHERE id=?", (name, float(price), item_id))
         conn.commit()
-        return True, "Item updated successfully."
+        return True, "菜品更新成功。"
     except sqlite3.IntegrityError:
-        return False, "Item name already exists."
+        return False, "该菜品名称已存在。"
     except Exception as e:
         return False, str(e)
     finally:
@@ -256,19 +256,19 @@ def delete_menu_item(item_id):
         c = conn.cursor()
         c.execute("DELETE FROM Menu WHERE id=?", (item_id,))
         conn.commit()
-        return True, "Item deleted."
+        return True, "菜品已删除。"
     except Exception as e:
         return False, str(e)
     finally:
         conn.close()
 
 
-# ─── Billing ──────────────────────────────────────────────────────────────────
+# ─── 账单 ──────────────────────────────────────────────────────────────────────
 
 def save_bill(customer_name, phone, address, items, subtotal_amount, delivery_charge=0.0, service_charge=0.0):
     """
-    items: list of dicts with keys: item_name, price, quantity, subtotal
-    Returns: (bill_id, bill_date, bill_time)
+    items：字典列表，每个字典包含键：item_name、price、quantity、subtotal
+    返回：(bill_id, bill_date, bill_time)
     """
     total_amount = subtotal_amount + float(delivery_charge) + float(service_charge)
     conn = get_connection()
@@ -297,7 +297,7 @@ def save_bill(customer_name, phone, address, items, subtotal_amount, delivery_ch
                 (bill_id, item['item_name'], item['price'], item['quantity'], item['subtotal'])
             )
 
-        # Automatically clean up history when a new bill is created
+        # 新建账单时自动清理历史数据
         _perform_history_cleanup_with_cursor(c)
 
         conn.commit()
@@ -309,7 +309,7 @@ def save_bill(customer_name, phone, address, items, subtotal_amount, delivery_ch
         conn.close()
 
 
-# ─── History ──────────────────────────────────────────────────────────────────
+# ─── 历史 ──────────────────────────────────────────────────────────────────────
 
 def get_todays_bills():
     today = datetime.now().strftime("%Y-%m-%d")
@@ -376,8 +376,7 @@ def get_bill_details(bill_id):
         conn.close()
 
 
-# ─── Retention Helpers ───────────────────────────────────────────────────────
-
+# ─── 历史保留辅助函数 ──────────────────────────────────────────────────────────
 
 def _perform_history_cleanup_with_cursor(c):
     try:
@@ -392,7 +391,7 @@ def _perform_history_cleanup_with_cursor(c):
         c.execute("DELETE FROM BillItems WHERE bill_id NOT IN (SELECT bill_id FROM Bills)")
         c.execute("DELETE FROM Customers WHERE id NOT IN (SELECT DISTINCT customer_id FROM Bills)")
     except Exception as e:
-        print(f"Inline cleanup error: {e}")
+        print(f"内联清理出错：{e}")
 
 
 def perform_history_cleanup():
@@ -403,7 +402,7 @@ def perform_history_cleanup():
         conn.commit()
     except Exception as e:
         conn.rollback()
-        print(f"Cleanup error: {e}")
+        print(f"清理出错：{e}")
     finally:
         conn.close()
 
@@ -416,6 +415,3 @@ def update_history_retention(days):
         conn.commit()
     finally:
         conn.close()
-
-
-

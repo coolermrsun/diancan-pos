@@ -1,23 +1,23 @@
-# Restaurant POS — Python Requirements
-# Generated from actual imports across main.py, screens/, database/, receipt.py, printer.py
+# 点餐收银 —— Python 依赖清单
+# 根据 main.py、screens/、database/、receipt.py、printer.py 中的实际导入生成
 #
-# Build target: Android (Buildozer)
-# For APK builds use buildozer.spec (pinned versions + custom p4a recipes).
-# This file covers desktop dev/testing installs.
+# 构建目标：Android（Buildozer）
+# 打包 APK 时请使用 buildozer.spec（已锁定版本并配置自定义 p4a recipe）。
+# 本文件用于桌面端开发与测试环境的依赖安装。
 
-# ── Core UI framework ─────────────────────────────────────────────────────────
+# ── 核心界面框架 ──────────────────────────────────────────────────────────────
 kivy==2.3.1
 
-# ── PDF receipt generation ────────────────────────────────────────────────────
+# ── PDF 小票生成 ──────────────────────────────────────────────────────────────
 reportlab==4.2.5
 
-# ── File picker (logo selection, Android gallery) ─────────────────────────────
+# ── 文件选择器（Logo 选择、安卓相册）─────────────────────────────────────────
 plyer==2.1.0
 
-# ── Image handling (required by Kivy + reportlab logo embedding) ──────────────
+# ── 图片处理（Kivy 与 reportlab 嵌入 Logo 所需）──────────────────────────────
 Pillow==10.4.0
 
-# ── Android-only (auto-provided by p4a on device, not needed for desktop dev) ─
-# pyjnius   — used for Bluetooth (jnius.autoclass) and Android file APIs
-# android   — used for permission requests (android.permissions)
-# Both are satisfied by python-for-android at build time; do NOT pip-install them.
+# ── 仅安卓端（由 p4a 在打包时提供，桌面端开发无需安装）──────────────────────
+# pyjnius   —— 用于蓝牙（jnius.autoclass）与安卓文件接口
+# android   —— 用于权限申请（android.permissions）
+# 两者在打包时由 python-for-android 提供，请勿用 pip 安装。

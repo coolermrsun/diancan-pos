@@ -15,7 +15,7 @@ from database.db import (
 )
 from receipt import generate_receipt
 
-# ─── Shared colour constants ───────────────────────────────────────────────────
+# ─── 公共颜色常量 ──────────────────────────────────────────────────────────────
 
 BG     = (0.08, 0.08, 0.10, 1)
 CARD   = (0.12, 0.13, 0.16, 1)
@@ -49,6 +49,7 @@ class RoundedButton(Button):
         self.rect.pos = self.pos
         self.rect.size = self.size
 
+
 def styled_btn(text, bg=ACCENT, **kw):
     return RoundedButton(text=text, bg_color=bg, **kw)
 
@@ -59,7 +60,7 @@ def show_popup(title, message):
         text=message, color=TEXT, font_size=dp(13),
         halign='center', size_hint_y=None, height=dp(80)
     ))
-    btn = styled_btn('OK', bg=ACCENT)
+    btn = styled_btn('确定', bg=ACCENT)
     content.add_widget(btn)
     p = Popup(title=title, content=content,
               size_hint=(0.85, None), height=dp(200),
@@ -69,14 +70,14 @@ def show_popup(title, message):
     p.open()
 
 
-# ─── Bill row widget ───────────────────────────────────────────────────────────
+# ─── 账单行控件 ────────────────────────────────────────────────────────────────
 
 class BillRow(Button):
     def __init__(self, bill, on_tap, **kwargs):
         text = (
             f"[b]#{bill['bill_id']}[/b]  {bill['customer_name']}\n"
             f"[color=aaaaaa]{bill['bill_time']}[/color]  "
-            f"[color=4d9ee0]Rs {bill['total_amount']:.2f}[/color]"
+            f"[color=4d9ee0]¥{bill['total_amount']:.2f}[/color]"
         )
         super().__init__(
             text=text, markup=True,
@@ -98,7 +99,7 @@ class BillRow(Button):
         self.rect.size = self.size
 
 
-# ─── History Screen ────────────────────────────────────────────────────────────
+# ─── 历史记录页 ────────────────────────────────────────────────────────────────
 
 class HistoryScreen(Screen):
     def __init__(self, **kwargs):
@@ -113,16 +114,16 @@ class HistoryScreen(Screen):
             size=lambda i, v: setattr(self._bg, 'size', v)
         )
 
-        # Title
+        # 标题
         root.add_widget(Label(
-            text="[b]Today's Sales History[/b]", markup=True,
+            text="[b]今日销售历史[/b]", markup=True,
             font_size=dp(20), color=ACCENT,
             size_hint_y=None, height=dp(46), halign='left'
         ))
 
-        # Search bar
+        # 搜索栏
         self.search_inp = TextInput(
-            hint_text='🔍 Search by Bill No or Customer Name…',
+            hint_text='🔍 按账单号或顾客姓名搜索…',
             background_color=(0.18, 0.19, 0.23, 1),
             foreground_color=TEXT, hint_text_color=SUBTEXT,
             cursor_color=TEXT, font_size=dp(14),
@@ -132,16 +133,16 @@ class HistoryScreen(Screen):
         self.search_inp.bind(text=self._on_search)
         root.add_widget(self.search_inp)
 
-        # Bill list
+        # 账单列表
         scroll = ScrollView()
         self.bill_list = GridLayout(cols=1, spacing=dp(4), size_hint_y=None)
         self.bill_list.bind(minimum_height=self.bill_list.setter('height'))
         scroll.add_widget(self.bill_list)
         root.add_widget(scroll)
 
-        # Total bar
+        # 合计栏
         self.total_label = Label(
-            text="Today's Total Sales: Rs 0.00",
+            text="今日销售总额：¥0.00",
             font_size=dp(16), bold=True, color=ACCENT,
             size_hint_y=None, height=dp(44)
         )
@@ -162,11 +163,11 @@ class HistoryScreen(Screen):
 
         if not bills:
             self.bill_list.add_widget(Label(
-                text='No bills recorded today.',
+                text='今天还没有账单记录。',
                 color=SUBTEXT, font_size=dp(14),
                 size_hint_y=None, height=dp(60)
             ))
-            self.total_label.text = "Today's Total Sales: Rs 0.00"
+            self.total_label.text = "今日销售总额：¥0.00"
             return
 
         total = 0.0
@@ -175,7 +176,7 @@ class HistoryScreen(Screen):
             self.bill_list.add_widget(row)
             total += float(bill['total_amount'])
 
-        self.total_label.text = f"Today's Total Sales: Rs {total:.2f}"
+        self.total_label.text = f"今日销售总额：¥{total:.2f}"
 
     def _on_search(self, instance, text):
         if text.strip():
@@ -186,7 +187,7 @@ class HistoryScreen(Screen):
     def _on_bill_tap(self, bill):
         details = get_bill_details(bill['bill_id'])
         if not details:
-            show_popup('Error', 'Bill details not found.')
+            show_popup('错误', '未找到账单详情。')
             return
         self._show_details_popup(details)
 
@@ -194,7 +195,7 @@ class HistoryScreen(Screen):
         info  = details['info']
         items = details['items']
 
-        # Scrollable content
+        # 可滚动内容
         scroll = ScrollView()
         content_grid = GridLayout(cols=1, spacing=dp(6),
                                   size_hint_y=None, padding=dp(12))
@@ -210,24 +211,24 @@ class HistoryScreen(Screen):
             lbl.bind(size=lbl.setter('text_size'))
             return lbl
 
-        content_grid.add_widget(row_lbl(f"Bill #{info['bill_id']}", size=16, bold=True, color=ACCENT))
-        content_grid.add_widget(row_lbl(f"Date: {info['bill_date']}  |  Time: {info['bill_time']}"))
-        content_grid.add_widget(row_lbl(f"Customer: {info['customer_name']}", bold=True))
+        content_grid.add_widget(row_lbl(f"账单 #{info['bill_id']}", size=16, bold=True, color=ACCENT))
+        content_grid.add_widget(row_lbl(f"日期：{info['bill_date']}  |  时间：{info['bill_time']}"))
+        content_grid.add_widget(row_lbl(f"顾客：{info['customer_name']}", bold=True))
         if info.get('phone'):
-            content_grid.add_widget(row_lbl(f"Phone: {info['phone']}"))
+            content_grid.add_widget(row_lbl(f"手机：{info['phone']}"))
         if info.get('address'):
-            content_grid.add_widget(row_lbl(f"Address: {info['address']}"))
+            content_grid.add_widget(row_lbl(f"地址：{info['address']}"))
 
-        # Divider label
+        # 分隔线
         content_grid.add_widget(Label(
             text='─' * 32, color=SUBTEXT,
             font_size=dp(11), size_hint_y=None, height=dp(20)
         ))
 
-        # Items
+        # 明细
         for i, it in enumerate(items, 1):
             content_grid.add_widget(row_lbl(
-                f"{i}. {it['item_name']}  Rs{it['price']:.0f} × {it['quantity']} = Rs{it['subtotal']:.0f}"
+                f"{i}. {it['item_name']}  ¥{it['price']:.0f} × {it['quantity']} = ¥{it['subtotal']:.0f}"
             ))
 
         content_grid.add_widget(Label(
@@ -236,32 +237,32 @@ class HistoryScreen(Screen):
         ))
         
         if float(info.get('delivery_charge', 0)) > 0 or float(info.get('service_charge', 0)) > 0:
-            content_grid.add_widget(row_lbl(f"Subtotal: Rs {info.get('subtotal_amount', 0):.2f}", bold=True))
+            content_grid.add_widget(row_lbl(f"小计：¥{info.get('subtotal_amount', 0):.2f}", bold=True))
             if float(info.get('delivery_charge', 0)) > 0:
-                content_grid.add_widget(row_lbl(f"Delivery Charge: Rs {info.get('delivery_charge', 0):.2f}"))
+                content_grid.add_widget(row_lbl(f"配送费：¥{info.get('delivery_charge', 0):.2f}"))
             if float(info.get('service_charge', 0)) > 0:
-                content_grid.add_widget(row_lbl(f"Service Charge: Rs {info.get('service_charge', 0):.2f}"))
+                content_grid.add_widget(row_lbl(f"服务费：¥{info.get('service_charge', 0):.2f}"))
                 
         content_grid.add_widget(row_lbl(
-            f"Grand Total: Rs {info['total_amount']:.2f}",
+            f"总计：¥{info['total_amount']:.2f}",
             size=16, bold=True, color=ACCENT
         ))
         scroll.add_widget(content_grid)
 
-        # Popup wrapper
+        # 弹窗外层
         outer = BoxLayout(orientation='vertical', spacing=dp(8), padding=(0, 0, 0, dp(8)))
         outer.add_widget(scroll)
 
         btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8),
                             padding=(dp(8), 0))
-        btn_reprint = styled_btn('🖨 Reprint Receipt', bg=GREEN)
-        btn_close   = styled_btn('Close', bg=(0.35, 0.35, 0.40, 1))
+        btn_reprint = styled_btn('🖨 补打小票', bg=GREEN)
+        btn_close   = styled_btn('关闭', bg=(0.35, 0.35, 0.40, 1))
         btn_row.add_widget(btn_reprint)
         btn_row.add_widget(btn_close)
         outer.add_widget(btn_row)
 
         popup = Popup(
-            title=f"Bill Details — #{info['bill_id']}",
+            title=f"账单详情 — #{info['bill_id']}",
             content=outer,
             size_hint=(0.92, 0.80),
             background_color=CARD,
@@ -285,9 +286,9 @@ class HistoryScreen(Screen):
                     service_charge=info.get('service_charge', 0)
                 )
                 popup.dismiss()
-                show_popup('Receipt Saved', f'Receipt saved to:\n{filepath}')
+                show_popup('小票已保存', f'小票已保存至：\n{filepath}')
             except Exception as e:
-                show_popup('Error', f'Failed to generate receipt:\n{e}')
+                show_popup('错误', f'生成小票失败：\n{e}')
 
         btn_reprint.bind(on_press=do_reprint)
         btn_close.bind(on_press=popup.dismiss)

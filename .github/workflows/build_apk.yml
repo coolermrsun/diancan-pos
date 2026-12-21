@@ -1,4 +1,4 @@
-name: Build Android APK
+name: 构建 Android APK
 
 on:
   push:
@@ -12,25 +12,25 @@ jobs:
     runs-on: ubuntu-22.04
 
     steps:
-      # ── 1. Checkout ────────────────────────────────────────────────────────
-      - name: Checkout repository
+      # ── 1. 检出代码 ────────────────────────────────────────────────────────
+      - name: 检出仓库
         uses: actions/checkout@v4
 
-      # ── 2. Python ──────────────────────────────────────────────────────────
-      - name: Setup Python 3.11
+      # ── 2. Python 环境 ──────────────────────────────────────────────────────────
+      - name: 安装 Python 3.11
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      # ── 2.5 Java ───────────────────────────────────────────────────────────
-      - name: Setup Java JDK 17
+      # ── 2.5 Java 环境 ───────────────────────────────────────────────────────────
+      - name: 安装 Java JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      # ── 3. System dependencies ─────────────────────────────────────────────
-      - name: Install system dependencies
+      # ── 3. 系统依赖 ────────────────────────────────────────────────────────
+      - name: 安装系统依赖
         run: |
           sudo apt-get update -y
           sudo apt-get install -y \
@@ -44,14 +44,14 @@ jobs:
             ccache \
             lld
 
-      # ── 4. Python build tools ──────────────────────────────────────────────
-      - name: Install Python build tools
+      # ── 4. Python 构建工具 ─────────────────────────────────────────────────
+      - name: 安装 Python 构建工具
         run: |
           pip install --upgrade pip setuptools wheel
           pip install buildozer cython==0.29.36 virtualenv
 
-      # ── 5. Android SDK licenses & components ──────────────────────────────
-      - name: Accept Android SDK licenses & install required components
+      # ── 5. Android SDK 许可与组件 ──────────────────────────────────────────
+      - name: 接受 Android SDK 许可并安装所需组件
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
@@ -60,8 +60,8 @@ jobs:
             "build-tools;34.0.0" \
             "ndk;25.2.9519653"
 
-      # ── 6. Cache Buildozer downloads ───────────────────────────────────────
-      - name: Cache Buildozer global directory
+      # ── 6. 缓存 Buildozer 下载内容 ─────────────────────────────────────────
+      - name: 缓存 Buildozer 全局目录
         uses: actions/cache@v4
         with:
           path: ~/.buildozer
@@ -69,76 +69,76 @@ jobs:
           restore-keys: |
             buildozer-${{ runner.os }}-
 
-      # ── 7. Build APK ───────────────────────────────────────────────────────
-      - name: Build APK with Buildozer
+      # ── 7. 构建 APK ────────────────────────────────────────────────────────
+      - name: 使用 Buildozer 构建 APK
         run: |
           export PATH="$ANDROID_HOME/build-tools/34.0.0:$ANDROID_HOME/platform-tools:$PATH"
           yes | buildozer -v android debug 2>&1 | tee buildozer_build.log
           BUILD_EXIT=${PIPESTATUS[1]}
           if [ $BUILD_EXIT -ne 0 ]; then
-            echo "::error::Buildozer failed with exit code $BUILD_EXIT"
+            echo "::error::Buildozer 构建失败，退出码 $BUILD_EXIT"
             tail -100 buildozer_build.log
             exit $BUILD_EXIT
           fi
 
-      # ── 8. DEBUG — Find exactly where Buildozer placed the APK ────────────
-      - name: Find APK location (debug)
+      # ── 8. 调试 —— 定位 Buildozer 实际输出的 APK 位置 ──────────────────────
+      - name: 查找 APK 位置（调试）
         if: always()
         run: |
-          echo "====== Current working directory ======"
+          echo "====== 当前工作目录 ======"
           pwd
 
           echo ""
-          echo "====== All APK files found anywhere ======"
-          find . -name "*.apk" -type f 2>/dev/null || echo "No .apk files found"
+          echo "====== 所有找到的 APK 文件 ======"
+          find . -name "*.apk" -type f 2>/dev/null || echo "未找到任何 .apk 文件"
 
           echo ""
-          echo "====== Contents of bin/ (if exists) ======"
+          echo "====== bin/ 目录内容（若存在）======"
           if [ -d "bin" ]; then
             ls -lh bin/
           else
-            echo "bin/ directory does NOT exist"
+            echo "bin/ 目录不存在"
           fi
 
           echo ""
-          echo "====== Contents of .buildozer/android/platform/ (if exists) ======"
+          echo "====== .buildozer/android/platform/ 内容（若存在）======"
           if [ -d ".buildozer/android/platform" ]; then
-            find .buildozer/android/platform -name "*.apk" -type f 2>/dev/null || echo "No APKs in .buildozer"
+            find .buildozer/android/platform -name "*.apk" -type f 2>/dev/null || echo ".buildozer 中没有 APK"
           else
-            echo ".buildozer/android/platform does NOT exist"
+            echo ".buildozer/android/platform 目录不存在"
           fi
 
           echo ""
-          echo "====== Top-level directory listing ======"
+          echo "====== 顶层目录列表 ======"
           ls -la
 
-      # ── 9. Collect APK from anywhere Buildozer put it ─────────────────────
-      - name: Collect APK into known location
+      # ── 9. 从任意位置收集 APK ──────────────────────────────────────────────
+      - name: 将 APK 收集到固定目录
         if: always()
         run: |
           mkdir -p apk_output
 
-          # Search every possible location Buildozer uses
+          # 搜索 Buildozer 可能使用的所有位置
           APK_FILES=$(find . \
             -path "./apk_output" -prune -o \
             -name "*.apk" -type f -print 2>/dev/null)
 
           if [ -z "$APK_FILES" ]; then
-            echo "WARNING: No APK files found anywhere!"
+            echo "警告：未找到任何 APK 文件！"
           else
-            echo "Found APK files:"
+            echo "找到的 APK 文件："
             echo "$APK_FILES"
             for f in $APK_FILES; do
-              echo "Copying: $f -> apk_output/"
+              echo "正在复制：$f -> apk_output/"
               cp "$f" apk_output/
             done
             echo ""
-            echo "====== APK output directory ======"
+            echo "====== APK 输出目录 ======"
             ls -lh apk_output/
           fi
 
-      # ── 10. Upload APK artifact ────────────────────────────────────────────
-      - name: Upload APK artifact
+      # ── 10. 上传 APK 构建产物 ──────────────────────────────────────────────
+      - name: 上传 APK 构建产物
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -146,8 +146,8 @@ jobs:
           path: apk_output/
           if-no-files-found: warn
 
-      # ── 11. Upload full build log (always — useful for debugging) ──────────
-      - name: Upload build log
+      # ── 11. 上传完整构建日志（始终上传，便于排查问题）──────────────────────
+      - name: 上传构建日志
         if: always()
         uses: actions/upload-artifact@v4
         with:

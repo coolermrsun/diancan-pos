@@ -1,4 +1,4 @@
-# Restaurant POS — Android & Mobile
+# 点餐收银 —— Android 移动端
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue.svg?logo=python)](https://www.python.org/)
 [![Framework-Kivy](https://img.shields.io/badge/Framework-Kivy%202.3-green.svg)](https://kivy.org/)
@@ -7,138 +7,140 @@
 [![Database-SQLite](https://img.shields.io/badge/Database-SQLite%203-lightgrey.svg?logo=sqlite)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-A mobile Point of Sale (POS) application engineered in **Python** using **Kivy** and packaged for **Android** via **python-for-android / Buildozer**. Features offline SQLite transaction handling, 80mm/58mm thermal receipt PDF rendering, and direct Android Bluetooth ESC/POS printing over RFCOMM sockets via PyJNIus.
+本项目基于 [Haroon-World/RestaurantPOS_Android](https://github.com/Haroon-World/RestaurantPOS_Android)（MIT 许可证）导入改造，保留原项目许可证与版权声明。
+
+一款使用 **Python + Kivy** 开发、通过 **python-for-android / Buildozer** 打包的 **Android** 移动端点餐收银（POS）应用。支持离线 SQLite 数据存储、80mm/58mm 热敏小票 PDF 生成，以及通过 PyJNIus 直接连接安卓蓝牙 ESC/POS 打印机。
 
 ---
 
-## Key Capabilities
+## 主要功能
 
-- **Mobile Counter & Tabletop Billing**: Swift cart selection, customizable modifier lines, automatic delivery/service surcharges, and instant total calculations.
-- **Wireless Bluetooth ESC/POS Printing**: Native Android Bluetooth RFCOMM socket interface that connects directly to portable 58mm/80mm thermal printers (e.g., Goojprt, Milestone, Xprinter, Zebra) with zero cloud drivers.
-- **Embedded Document Engine**: Programmatic ReportLab compiler generating thermal PDF receipts directly into Android Scoped Storage (`Documents/RestaurantPOS/Receipts/`).
-- **Dynamic Catalog CRUD**: Add, edit, price, and catalog menu items on the fly with real-time substring filtering.
-- **Automated Operations Lifecycle**: Daily transaction archiving with configurable data retention rules to optimize SQLite performance on mobile flash storage.
-- **Automated GitHub Actions CI/CD**: Fully automated Buildozer container pipeline compiling production `.apk` artifacts directly from source on every release tag.
+- **移动端柜台与桌台开单**：快速选择商品、自定义备注行、自动计算配送费/服务费，实时计算总计。
+- **蓝牙 ESC/POS 打印**：原生安卓蓝牙 RFCOMM 套接字接口，可直接连接便携式 58mm/80mm 热敏打印机（如 Goojprt、Milestone、Xprinter、Zebra），无需云端驱动。
+- **内置文档引擎**：使用 ReportLab 生成热敏风格 PDF 小票，直接保存到安卓分区存储（`Documents/RestaurantPOS/Receipts/`）。
+- **动态菜单管理**：随时新增、编辑、删除、改价菜品，支持实时模糊搜索。
+- **自动化运营周期**：按可配置的数据保留规则自动归档/清理每日交易数据，优化 SQLite 性能。
+- **GitHub Actions 持续集成**：每次推送或发版自动通过 Buildozer 容器编译生成 `.apk`。
 
 ---
 
-## Visual Showcase
+## 界面预览
 
-| Mobile Sales & Billing Screen | Mobile Menu Catalog |
+| 销售与收银界面 | 菜单管理界面 |
 | :---: | :---: |
-| ![Android Billing Screen](docs/screenshots/pos_android_billing.png) | ![Android Menu Screen](docs/screenshots/pos_android_menu.png) |
-| *Real-Time Cart, Taxes & Bluetooth Print* | *Mobile Item Intake & Live Pricing* |
+| ![安卓收银界面](docs/screenshots/pos_android_billing.png) | ![安卓菜单界面](docs/screenshots/pos_android_menu.png) |
+| *实时购物车、费用与蓝牙打印* | *菜品录入与实时价格* |
 
 ---
 
-## Architecture & Hardware Pipeline
+## 系统架构与硬件链路
 
 ```mermaid
 graph TD
-    User[Touch Interface / Kivy GUI] --> Controller[Application Coordinator]
-    Controller --> LocalDB[(Private App SQLite Storage)]
-    Controller --> PDFGen[ReportLab PDF Engine]
-    Controller --> BTService[PyJNIus Bluetooth Adapter]
+    用户[触屏界面 / Kivy GUI] --> 控制器[应用协调层]
+    控制器 --> 本地数据库[(应用私有 SQLite 存储)]
+    控制器 --> PDF引擎[ReportLab PDF 引擎]
+    控制器 --> 蓝牙服务[PyJNIus 蓝牙适配器]
     
-    PDFGen --> ScopedStorage[Android Scoped Storage / Documents]
-    BTService --> RFCOMM[Android Bluetooth RFCOMM Socket]
-    RFCOMM --> Printer[Wireless 58mm/80mm Thermal Printer]
+    PDF引擎 --> 分区存储[安卓分区存储 / Documents]
+    蓝牙服务 --> RFCOMM[安卓蓝牙 RFCOMM 套接字]
+    RFCOMM --> 打印机[无线 58mm/80mm 热敏打印机]
 ```
 
 ---
 
-## Technical Specifications
+## 技术规格
 
-| Component | Technology | Role |
+| 组件 | 技术 | 作用 |
 | :--- | :--- | :--- |
-| **Language** | Python 3.11 | Core business logic and database queries |
-| **GUI Framework** | Kivy 2.3.1 | Cross-platform mobile touch widgets and canvas rendering |
-| **Hardware Bridge** | PyJNIus (`p4a`) | Android Java Native Interface for Bluetooth Device discovery and socket I/O |
-| **Receipt Rendering**| ReportLab 4.2+ | Formatted 80mm thermal receipts with store logos |
-| **File Picker** | Plyer 2.1.0 | Native Android SAF gallery picker for store logo selection |
-| **Packaging** | Buildozer / P4A | Automated Android Gradle toolchain compiling release APKs |
+| **编程语言** | Python 3.11 | 核心业务逻辑与数据库查询 |
+| **界面框架** | Kivy 2.3.1 | 跨平台移动端触控控件与画布渲染 |
+| **硬件桥接** | PyJNIus（`p4a`） | 安卓 Java 原生接口，用于蓝牙设备发现与套接字通信 |
+| **小票渲染** | ReportLab 4.2+ | 生成带店铺 Logo 的 80mm 热敏小票 PDF |
+| **文件选择** | Plyer 2.1.0 | 安卓原生 SAF 相册选择器，用于选择店铺 Logo |
+| **打包工具** | Buildozer / P4A | 自动调用安卓 Gradle 工具链编译 APK |
 
 ---
 
-## Quickstart & Setup
+## 快速开始与开发环境
 
-### Desktop Testing & Development
+### 桌面端测试与开发
 
-Run the mobile layout locally on desktop before deploying to devices:
+部署到真机前，可先在电脑上运行移动端布局：
 
-1. **Clone the repository:**
+1. **克隆仓库：**
    ```bash
-   git clone https://github.com/Haroon-World/RestaurantPOS_Android.git
-   cd RestaurantPOS_Android
+   git clone https://github.com/coolermrsun/diancan-pos.git
+   cd diancan-pos
    ```
 
-2. **Create and activate a virtual environment:**
+2. **创建并激活虚拟环境：**
    ```bash
    python -m venv .venv
    .\.venv\Scripts\activate
    ```
 
-3. **Install dependencies:**
+3. **安装依赖：**
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Run the Kivy application:**
+4. **运行 Kivy 应用：**
    ```bash
    python main.py
    ```
 
 ---
 
-## Android APK Compilation
+## 编译 Android APK
 
-The repository includes a configured `buildozer.spec` and automated GitHub Actions workflow (`.github/workflows/build-apk.yml`).
+仓库已内置 `buildozer.spec` 与 GitHub Actions 自动构建流程（`.github/workflows/build_apk.yml`）。
 
-To build locally using Buildozer (requires Linux or WSL2):
+本地使用 Buildozer 打包（需要 Linux 或 WSL2）：
 
 ```bash
-# Install Buildozer
+# 安装 Buildozer
 pip install buildozer
 
-# Build debug APK
+# 编译 debug APK
 buildozer android debug
 ```
 
-Compiled APK artifacts will be placed in the `bin/` directory.
+编译产物会生成在 `bin/` 目录下。
 
 ---
 
-## Project Structure
+## 项目结构
 
 ```
-RestaurantPOS_Android/
-├── .github/workflows/      # Automated Buildozer CI/CD pipeline
+diancan-pos/
+├── .github/workflows/      # 自动 Buildozer 持续集成流程
 ├── database/
-│   └── db.py               # SQLite schema bootstrap, CRUD and maintenance
+│   └── db.py               # SQLite 建表、增删改查与维护逻辑
 ├── docs/
-│   └── screenshots/        # Mobile UI walkthrough screenshots
+│   └── screenshots/        # 移动端界面截图
 ├── screens/
-│   ├── billing.py          # Mobile cart, order calculation, settlement
-│   ├── menu.py             # Mobile item creation and catalog
-│   ├── history.py          # Sales logs and re-print dialogs
-│   └── settings.py         # Store settings, tax, and Bluetooth printer pairing
-├── buildozer.spec          # Android package specification and permissions
-├── printer.py              # PyJNIus Bluetooth ESC/POS raw socket driver
-├── receipt.py              # ReportLab PDF receipt generator
-├── main.py                 # Kivy application lifecycle and screen manager
-├── LICENSE                 # MIT License
-└── README.md               # Project documentation
+│   ├── billing.py          # 收银台：购物车、订单计算、结账
+│   ├── menu.py             # 菜品录入与菜单管理
+│   ├── history.py          # 销售记录与补打小票弹窗
+│   └── settings.py         # 店铺设置、费用与蓝牙打印机配对
+├── buildozer.spec          # 安卓包名、版本与权限配置
+├── printer.py              # PyJNIus 蓝牙 ESC/POS 原始套接字驱动
+├── receipt.py              # ReportLab PDF 小票生成器
+├── main.py                 # Kivy 应用生命周期与页面管理
+├── LICENSE                 # MIT 许可证
+└── README.md               # 项目说明文档
 ```
 
 ---
 
-## License
+## 许可证
 
-This software is released under the [MIT License](LICENSE).
+本项目基于 [MIT 许可证](LICENSE) 发布。
 
 ---
 
-## Author & Contact
+## 原作者与联系信息
 
 **Muhammad Haroon Siddique**  
 AI & Software Engineer | Top Position, Arfa Karim Fellowship Program 2026  
