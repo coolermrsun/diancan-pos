@@ -94,15 +94,20 @@ graph TD
 
 ## 编译 Android APK
 
-仓库已内置 `buildozer.spec` 与 GitHub Actions 自动构建流程（`.github/workflows/build_apk.yml`）。
+仓库已内置 `buildozer.spec`、`p4a-recipes/` 本地 recipe 与 GitHub Actions 自动构建流程（`.github/workflows/build_apk.yml`）。
 
-本地使用 Buildozer 打包（需要 Linux 或 WSL2）：
+### 方式一：云服务器一键构建（推荐，CentOS 9 / RHEL 9，4核4G 即可）
 
 ```bash
-# 安装 Buildozer
-pip install buildozer
+bash build_apk.sh
+```
 
-# 编译 debug APK
+脚本会自动准备依赖、固定 python-for-android `v2026.05.09`、必要时创建 swap、配置下载镜像并执行 `buildozer -v android debug`。详细步骤与常见报错见 [BUILD_SERVER.md](BUILD_SERVER.md)。
+
+### 方式二：本地 Linux / WSL2 构建
+
+```bash
+pip install buildozer
 buildozer android debug
 ```
 
@@ -125,6 +130,10 @@ diancan-pos/
 │   ├── history.py          # 销售记录与补打小票弹窗
 │   └── settings.py         # 店铺设置、费用与蓝牙打印机配对
 ├── buildozer.spec          # 安卓包名、版本与权限配置
+├── build_apk.sh            # 云服务器构建脚本（CentOS/RHEL 9，兼容 Debian/Ubuntu）
+├── BUILD_SERVER.md         # 服务器构建步骤与排错说明
+├── p4a-recipes/
+│   └── reportlab/          # reportlab 4.2.5 纯 Python 本地 p4a recipe
 ├── printer.py              # PyJNIus 蓝牙 ESC/POS 原始套接字驱动
 ├── receipt.py              # ReportLab PDF 小票生成器
 ├── main.py                 # Kivy 应用生命周期与页面管理

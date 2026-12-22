@@ -158,7 +158,7 @@ class SettingsScreen(Screen):
 
         # ── 标题 ──────────────────────────────────────────────────────────────
         root.add_widget(Label(
-            text="[b]⚙  餐厅设置[/b]", markup=True,
+            text="[b][font=EmojiFont]⚙[/font]  餐厅设置[/b]", markup=True,
             font_size=dp(20), color=ACCENT,
             size_hint_y=None, height=dp(46), halign='left'
         ))
@@ -170,7 +170,7 @@ class SettingsScreen(Screen):
         # ── 区块 1：餐厅信息 ─────────────────────────────────────────────────
         sec_info = _make_card()
         sec_info.add_widget(Label(
-            text="🏪  餐厅信息",
+            text="[font=EmojiFont]🏪[/font]  餐厅信息", markup=True,
             font_size=dp(14), bold=True, color=ACCENT,
             size_hint_y=None, height=dp(28), halign='left'
         ))
@@ -242,7 +242,7 @@ class SettingsScreen(Screen):
         
         sec_info.add_widget(logo_row)
 
-        btn_save = styled_btn("💾  保存设置", bg=GREEN)
+        btn_save = styled_btn("[font=EmojiFont]💾[/font]  保存设置", bg=GREEN, markup=True)
         btn_save.bind(on_press=self.save_restaurant_info)
         sec_info.add_widget(btn_save)
         self.container.add_widget(sec_info)
@@ -250,7 +250,7 @@ class SettingsScreen(Screen):
         # ── 区块 2：历史记录保留时长 ──────────────────────────────────────────
         sec_ret = _make_card()
         sec_ret.add_widget(Label(
-            text="📊  顾客历史保留时长",
+            text="[font=EmojiFont]📊[/font]  顾客历史保留时长", markup=True,
             font_size=dp(14), bold=True, color=ACCENT,
             size_hint_y=None, height=dp(28), halign='left'
         ))
@@ -276,7 +276,7 @@ class SettingsScreen(Screen):
         # ── 区块 3：小票打印机 ────────────────────────────────────────────────
         sec_printer = _make_card()
         sec_printer.add_widget(Label(
-            text="🖨️  小票打印机（蓝牙）",
+            text="[font=EmojiFont]🖨[/font]  小票打印机（蓝牙）", markup=True,
             font_size=dp(14), bold=True, color=ACCENT,
             size_hint_y=None, height=dp(28), halign='left'
         ))
@@ -415,7 +415,7 @@ class SettingsScreen(Screen):
         try:
             save_settings(name, address, phone, self.logo_path,
                           delivery_val, service_val, receipt_msg, self.selected_printer_mac)
-            show_popup("已保存 ✓", "设置保存成功。")
+            show_popup("已保存", "设置保存成功。")
             
             # 若收银页已加载，刷新其标题与费用
             from kivy.app import App

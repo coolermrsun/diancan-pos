@@ -184,7 +184,7 @@ class OrderItemRow(BoxLayout):
         self.add_widget(subtotal_lbl)
 
         btn_del = RoundedButton(
-            text='✕', bg_color=DANGER, radius=6, size_hint_x=None, width=dp(32),
+            text='[font=EmojiFont]✕[/font]', markup=True, bg_color=DANGER, radius=6, size_hint_x=None, width=dp(32),
             height=dp(32), pos_hint={'center_y': 0.5}, font_size=dp(12), bold=True
         )
         btn_del.bind(on_press=lambda *_: on_remove(item_data))

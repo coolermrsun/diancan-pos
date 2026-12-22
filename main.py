@@ -22,6 +22,34 @@ import threading
 if os.name == "nt":
     os.environ["KIVY_GL_BACKEND"] = "angle_sdl2"   # 兼容 Windows
 
+# ─── 中文字体 ──────────────────────────────────────────────────────────────────
+# Kivy 默认字体（Roboto / DejaVu）不含汉字，安卓端未装中文字体时中文全部显示为 □。
+# 因此在导入 kivy.core.text 之前，把随包携带的 Noto Sans SC 设为全局默认字体；
+# 必须早于任何 kivy.core.text / kivy.uix 的导入，否则 DEFAULT_FONT 已被固化。
+_APP_DIR = os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals() else os.getcwd()
+_FONT_DIR = os.path.join(_APP_DIR, "fonts")
+
+
+def _setup_cjk_default_font():
+    from kivy.config import Config
+    from kivy.resources import resource_add_path
+
+    resource_add_path(_FONT_DIR)
+    Config.set("kivy", "default_font", [
+        "NotoSansSC",
+        "NotoSansSC-Regular.otf",   # regular
+        "NotoSansSC-Regular.otf",   # italic（无斜体文件，用 regular 代替）
+        "NotoSansSC-Bold.otf",      # bold
+        "NotoSansSC-Bold.otf",      # bolditalic
+    ])
+
+
+if os.path.exists(os.path.join(_FONT_DIR, "NotoSansSC-Regular.otf")):
+    try:
+        _setup_cjk_default_font()
+    except Exception:
+        traceback.print_exc()
+
 # ─── 启动日志 ──────────────────────────────────────────────────────────────────
 def safe_log_startup(message):
     print(f"[启动] {message}")
@@ -60,8 +88,15 @@ try:
     from kivy.uix.label import Label
     from kivy.metrics import dp
     from kivy.core.window import Window
+    from kivy.core.text import LabelBase
     from kivy.graphics import Color, Rectangle
     from kivy.clock import Clock
+
+    # 图标字体（单色 Noto Emoji）：Kivy 无字体回退机制，emoji 必须用
+    # [font=EmojiFont]…[/font] 标记指定该字体才能显示，否则在安卓端是 □。
+    _emoji_font = os.path.join(_FONT_DIR, "NotoEmoji.ttf")
+    if os.path.exists(_emoji_font):
+        LabelBase.register("EmojiFont", _emoji_font, _emoji_font, _emoji_font, _emoji_font)
 
     # 这里只导入数据库初始化相关函数 —— 各页面模块按需延迟导入
     from database.db import initialize_database, perform_daily_cleanup
@@ -100,7 +135,8 @@ class LoadingScreen(Screen):
         layout.add_widget(Label(size_hint_y=0.25))
 
         layout.add_widget(Label(
-            text='🍴',
+            text='[font=EmojiFont]🍴[/font]',
+            markup=True,
             font_size=dp(56),
             size_hint_y=None,
             height=dp(70),
@@ -175,7 +211,8 @@ class NavBar(BoxLayout):
 
         for name, icon, label in self.TABS:
             btn = Button(
-                text=f'{icon}\n{label}',
+                text=f'[font=EmojiFont]{icon}[/font]\n{label}',
+                markup=True,
                 background_normal='',
                 background_color=NAV_BG,
                 color=SUBTEXT,

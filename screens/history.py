@@ -123,7 +123,7 @@ class HistoryScreen(Screen):
 
         # 搜索栏
         self.search_inp = TextInput(
-            hint_text='🔍 按账单号或顾客姓名搜索…',
+            hint_text='按账单号或顾客姓名搜索…',
             background_color=(0.18, 0.19, 0.23, 1),
             foreground_color=TEXT, hint_text_color=SUBTEXT,
             cursor_color=TEXT, font_size=dp(14),
@@ -255,7 +255,7 @@ class HistoryScreen(Screen):
 
         btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8),
                             padding=(dp(8), 0))
-        btn_reprint = styled_btn('🖨 补打小票', bg=GREEN)
+        btn_reprint = styled_btn('[font=EmojiFont]🖨[/font] 补打小票', bg=GREEN, markup=True)
         btn_close   = styled_btn('关闭', bg=(0.35, 0.35, 0.40, 1))
         btn_row.add_widget(btn_reprint)
         btn_row.add_widget(btn_close)

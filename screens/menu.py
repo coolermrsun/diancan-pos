@@ -85,7 +85,7 @@ class MenuItemRow(BoxLayout):
         ))
 
         edit_btn = Button(
-            text='✏', background_normal='', background_color=ACCENT,
+            text='[font=EmojiFont]✏[/font]', markup=True, background_normal='', background_color=ACCENT,
             color=TEXT, font_size=dp(16),
             size_hint_x=None, width=dp(44)
         )
@@ -93,7 +93,7 @@ class MenuItemRow(BoxLayout):
         self.add_widget(edit_btn)
 
         del_btn = Button(
-            text='🗑', background_normal='', background_color=DANGER,
+            text='[font=EmojiFont]🗑[/font]', markup=True, background_normal='', background_color=DANGER,
             color=TEXT, font_size=dp(16),
             size_hint_x=None, width=dp(44)
         )
@@ -140,9 +140,9 @@ class MenuScreen(Screen):
         form_box.add_widget(self.inp_price)
 
         btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
-        self.btn_add    = styled_btn('➕ 添加',  bg=GREEN)
-        self.btn_update = styled_btn('✔ 更新',  bg=ACCENT)
-        self.btn_clear  = styled_btn('✖ 清空',  bg=GREY)
+        self.btn_add    = styled_btn('[font=EmojiFont]➕[/font] 添加',  bg=GREEN, markup=True)
+        self.btn_update = styled_btn('[font=EmojiFont]✔[/font] 更新',  bg=ACCENT, markup=True)
+        self.btn_clear  = styled_btn('[font=EmojiFont]✖[/font] 清空',  bg=GREY, markup=True)
 
         self.btn_update.disabled = True
         self.btn_add.bind(on_press=lambda *_: self.do_add())
@@ -156,7 +156,7 @@ class MenuScreen(Screen):
         root.add_widget(form_box)
 
         # ── 搜索 ──────────────────────────────────────────────────────────────
-        self.search_inp = styled_input('🔍 搜索菜品…')
+        self.search_inp = styled_input('搜索菜品…')
         self.search_inp.bind(text=self._on_search)
         root.add_widget(self.search_inp)
 
