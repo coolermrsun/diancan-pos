@@ -139,36 +139,35 @@ class OrderItemRow(BoxLayout):
 
         text_box = BoxLayout(orientation='vertical', size_hint_x=0.40, padding=[dp(6), dp(2)], spacing=0)
 
-        top_row = BoxLayout(orientation='horizontal', size_hint_y=0.6)
-        name_lbl = Label(
-            text=item_data['item_name'], font_size=dp(13), bold=True, color=TEXT,
-            halign='left', valign='middle', shorten=True, shorten_from='right'
-        )
-        name_lbl.bind(size=name_lbl.setter('text_size'))
-        top_row.add_widget(name_lbl)
+        # 第一行：菜品备注（有备注时显示）+ 备注按钮
+        top_row = BoxLayout(orientation='horizontal', size_hint_y=0.45, spacing=dp(2))
+        note = (item_data.get('note') or '').strip()
+        if note:
+            self.note_lbl = Label(
+                text=note, font_size=dp(10), color=(1.0, 0.75, 0.30, 1),
+                halign='left', valign='middle', shorten=True, shorten_from='right'
+            )
+            self.note_lbl.bind(size=self.note_lbl.setter('text_size'))
+            top_row.add_widget(self.note_lbl)
 
-        # 备注按钮：点击弹出输入框，填写后显示在菜名下方并随小票打印
+        # 备注按钮：点击弹出输入框，填写后显示在菜名上方并随小票打印
         btn_note = RoundedButton(
-            text='备注' if not item_data.get('note') else '改备注',
-            bg_color=CARD, radius=4, size_hint_x=None, width=dp(40), height=dp(24),
+            text='改备注' if note else '备注',
+            bg_color=CARD, radius=4, size_hint_x=None, width=dp(40), height=dp(22),
             pos_hint={'center_y': 0.5}, font_size=dp(10), bold=False, color=SUBTEXT
         )
         btn_note.bind(on_press=lambda *_: on_note_edit(item_data))
         top_row.add_widget(btn_note)
         text_box.add_widget(top_row)
 
-        note = (item_data.get('note') or '').strip()
-        info_text = f"单价 ¥{item_data['price']:.0f}"
-        if note:
-            info_text += f"  ·  {note}"
-        price_lbl = Label(
-            text=info_text, font_size=dp(11),
-            color=(1.0, 0.75, 0.30, 1) if note else SUBTEXT,
-            halign='left', valign='middle', size_hint_y=0.4,
+        # 第二行：菜品名称（超长截断显示；不再显示单价）
+        name_lbl = Label(
+            text=item_data['item_name'], font_size=dp(13), bold=True, color=TEXT,
+            halign='left', valign='middle', size_hint_y=0.55,
             shorten=True, shorten_from='right'
         )
-        price_lbl.bind(size=price_lbl.setter('text_size'))
-        text_box.add_widget(price_lbl)
+        name_lbl.bind(size=name_lbl.setter('text_size'))
+        text_box.add_widget(name_lbl)
         self.add_widget(text_box)
 
         qty_box = BoxLayout(orientation='horizontal', size_hint_x=0.25, spacing=dp(4), padding=[0, dp(12)])
@@ -349,9 +348,15 @@ class BillingScreen(Screen):
         # 只保留一个输入框：顾客姓名（实际当桌号用，如“9号桌”）
         self.inp_name    = styled_input('顾客姓名 / 桌号')
         self.cust_inputs.add_widget(self.inp_name)
-        self.cust_inputs.height = 0
-        self.cust_inputs.opacity = 0
-        self.cust_inputs.disabled = True
+        # 默认即为展开的输入框形式（显示“顾客姓名 / 桌号”输入框）
+        # self.cust_inputs.height = 0
+        # self.cust_inputs.opacity = 0
+        # self.cust_inputs.disabled = True
+        self.cust_inputs.height = dp(48)
+        self.cust_inputs.opacity = 1
+        self.cust_inputs.disabled = False
+        self.btn_toggle_cust.text = '收起'
+        self.title_cust.text = '[b]顾客信息[/b]'
         cust_box.add_widget(self.cust_inputs)
         left_panel.add_widget(cust_box)
 
@@ -682,11 +687,12 @@ class BillingScreen(Screen):
         """清空当前订单。仅在用户明确点击清空时调用。"""
         self.inp_name.text = ''
         self.current_items = []
-        self.cust_inputs.height = 0
-        self.cust_inputs.opacity = 0
-        self.cust_inputs.disabled = True
-        self.btn_toggle_cust.text = '展开'
-        self.title_cust.text = '[b]顾客信息[/b]（散客）'
+        # 清空后仍保持输入框展开的默认形态
+        self.cust_inputs.height = dp(48)
+        self.cust_inputs.opacity = 1
+        self.cust_inputs.disabled = False
+        self.btn_toggle_cust.text = '收起'
+        self.title_cust.text = '[b]顾客信息[/b]'
         self._exit_edit_mode()
         self._refresh_order_list()
 

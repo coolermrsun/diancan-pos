@@ -101,10 +101,11 @@ def initialize_database():
                 delivery_charge REAL DEFAULT 0,
                 service_charge REAL DEFAULT 0,
                 total_amount REAL,
+                paid INTEGER DEFAULT 0,
                 FOREIGN KEY(customer_id) REFERENCES Customers(id) ON DELETE CASCADE
             )
         """)
-        
+
         # 迁移 Bills 表结构
         cols = [row[1] for row in c.execute("PRAGMA table_info(Bills)").fetchall()]
         if 'subtotal_amount' not in cols:
@@ -113,6 +114,9 @@ def initialize_database():
             c.execute("ALTER TABLE Bills ADD COLUMN delivery_charge REAL DEFAULT 0")
         if 'service_charge' not in cols:
             c.execute("ALTER TABLE Bills ADD COLUMN service_charge REAL DEFAULT 0")
+        if 'paid' not in cols:
+            # 0 = 未收，1 = 已收
+            c.execute("ALTER TABLE Bills ADD COLUMN paid INTEGER DEFAULT 0")
 
         c.execute("""
             CREATE TABLE IF NOT EXISTS BillItems (
@@ -386,7 +390,8 @@ def get_todays_bills():
     try:
         c = conn.cursor()
         c.execute("""
-            SELECT b.bill_id, cu.customer_name, b.bill_time, b.total_amount
+            SELECT b.bill_id, cu.customer_name, b.bill_time, b.total_amount,
+                   COALESCE(b.paid, 0) AS paid
             FROM Bills b
             JOIN Customers cu ON b.customer_id = cu.id
             WHERE b.bill_date = ?
@@ -404,7 +409,8 @@ def search_todays_bills(term):
         c = conn.cursor()
         pat = f"%{term}%"
         c.execute("""
-            SELECT b.bill_id, cu.customer_name, b.bill_time, b.total_amount
+            SELECT b.bill_id, cu.customer_name, b.bill_time, b.total_amount,
+                   COALESCE(b.paid, 0) AS paid
             FROM Bills b
             JOIN Customers cu ON b.customer_id = cu.id
             WHERE b.bill_date = ? AND (cu.customer_name LIKE ? OR CAST(b.bill_id AS TEXT) LIKE ?)
@@ -415,13 +421,32 @@ def search_todays_bills(term):
         conn.close()
 
 
+def set_bill_paid(bill_id, paid=1):
+    """设置账单收款状态：paid=1 已收，paid=0 未收。返回 (success, message)。"""
+    conn = get_connection()
+    try:
+        c = conn.cursor()
+        c.execute("UPDATE Bills SET paid=? WHERE bill_id=?", (1 if paid else 0, bill_id))
+        if c.rowcount == 0:
+            conn.rollback()
+            return False, "账单不存在。"
+        conn.commit()
+        return True, ("已标记为已收。" if paid else "已标记为未收。")
+    except Exception as e:
+        conn.rollback()
+        return False, str(e)
+    finally:
+        conn.close()
+
+
 def get_bill_details(bill_id):
     conn = get_connection()
     try:
         c = conn.cursor()
         c.execute("""
-            SELECT b.bill_id, b.bill_date, b.bill_time, b.subtotal_amount, 
+            SELECT b.bill_id, b.bill_date, b.bill_time, b.subtotal_amount,
                    b.delivery_charge, b.service_charge, b.total_amount,
+                   COALESCE(b.paid, 0) AS paid,
                    cu.customer_name, cu.phone, cu.address
             FROM Bills b
             JOIN Customers cu ON b.customer_id = cu.id

@@ -1,3 +1,5 @@
+from time import monotonic
+
 from kivy.uix.screenmanager import Screen
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.gridlayout import GridLayout
@@ -6,12 +8,13 @@ from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.textinput import TextInput
 from kivy.uix.popup import Popup
+from kivy.clock import Clock
 from kivy.metrics import dp
 from kivy.graphics import Color, Rectangle, RoundedRectangle
 
 from database.db import (
     get_todays_bills, search_todays_bills,
-    get_bill_details, get_settings, delete_bill
+    get_bill_details, get_settings, delete_bill, set_bill_paid
 )
 from receipt import generate_receipt
 
@@ -22,6 +25,7 @@ CARD   = (0.12, 0.13, 0.16, 1)
 ACCENT = (0.12, 0.33, 0.55, 1)
 GREEN  = (0.16, 0.65, 0.27, 1)
 DANGER = (0.86, 0.20, 0.21, 1)
+ORANGE = (0.85, 0.45, 0.08, 1)
 TEXT   = (0.95, 0.95, 0.95, 1)
 SUBTEXT= (0.65, 0.65, 0.70, 1)
 
@@ -72,27 +76,94 @@ def show_popup(title, message):
 
 # ─── 账单行控件 ────────────────────────────────────────────────────────────────
 
-class BillRow(Button):
-    def __init__(self, bill, on_tap, **kwargs):
+class BillRow(BoxLayout):
+    """单条账单行：左侧显示账单信息（点击/双击查看详情），右侧为【已收款】按钮（仅未收账单显示）。"""
+
+    DOUBLE_TAP_SECONDS = 0.30
+
+    def __init__(self, bill, on_tap, on_pay=None, **kwargs):
+        super().__init__(
+            orientation='horizontal',
+            size_hint_y=None, height=dp(62),
+            spacing=dp(6),
+            **kwargs
+        )
+        self.bill = bill
+        self._on_tap = on_tap
+        self._on_pay = on_pay
+        self._last_press = 0.0
+        self._pending_ev = None
+
+        paid = bool(bill.get('paid'))
+        if paid:
+            status_text = '[color=4cd964]已收[/color]'
+        else:
+            status_text = '[color=ff9f0a]未收[/color]'
         text = (
             f"[b]#{bill['bill_id']}[/b]  {bill['customer_name']}\n"
             f"[color=aaaaaa]{bill['bill_time']}[/color]  "
-            f"[color=4d9ee0]¥{bill['total_amount']:.2f}[/color]"
+            f"[color=4d9ee0]¥{bill['total_amount']:.2f}[/color]  {status_text}"
         )
-        super().__init__(
-            text=text, markup=True,
-            background_normal='', background_color=(0,0,0,0),
-            color=TEXT, font_size=dp(13),
-            size_hint_y=None, height=dp(62),
-            halign='left', valign='middle',
-            **kwargs
-        )
-        self.bind(size=self.setter('text_size'))
-        self.bill = bill
         with self.canvas.before:
             Color(*CARD)
             self.rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(10)])
-        self.bind(pos=self._update_rect, size=self._update_rect, on_press=lambda *_: on_tap(bill))
+        self.bind(pos=self._update_rect, size=self._update_rect)
+
+        self.body = Button(
+            text=text, markup=True,
+            background_normal='', background_color=(0, 0, 0, 0),
+            color=TEXT, font_size=dp(13),
+            halign='left', valign='middle',
+            size_hint=(1, 1)
+        )
+        self.body.bind(size=self._sync_body_text_size)
+        self.body.bind(on_press=self._handle_press)
+        self.add_widget(self.body)
+
+        # 已收款的账单不再显示【已收款】按钮（行内状态已显示“已收”）
+        if not paid:
+            btn_pay = styled_btn('已收款', bg=GREEN, size_hint_x=None, width=dp(84))
+            btn_pay.font_size = dp(13)
+            btn_pay.height = dp(38)
+            btn_pay.pos_hint = {'center_y': 0.5}
+            btn_pay.bind(on_press=self._handle_pay)
+            self.add_widget(btn_pay)
+
+    def cancel_pending(self):
+        """取消尚未触发的单击事件（离开页面或列表刷新时调用）。"""
+        if self._pending_ev is not None:
+            self._pending_ev.cancel()
+            self._pending_ev = None
+        self._last_press = 0.0
+
+    def _sync_body_text_size(self, instance, size):
+        instance.text_size = (size[0], size[1])
+
+    def _handle_press(self, *args):
+        # 单击 / 双击：单击 0.3 秒后打开详情；若 0.3 秒内再次点击（双击），立即打开详情。
+        # 这样双击不会被第一次点击弹出的弹窗吞掉第二次触摸，保证“双击仍展示详情”。
+        now = monotonic()
+        if self._pending_ev is not None and (now - self._last_press) <= self.DOUBLE_TAP_SECONDS:
+            self._pending_ev.cancel()
+            self._pending_ev = None
+            self._last_press = 0.0
+            if self._on_tap:
+                self._on_tap(self.bill, True)
+            return
+        if self._pending_ev is not None:
+            self._pending_ev.cancel()
+        self._last_press = now
+        self._pending_ev = Clock.schedule_once(self._fire_single_tap, self.DOUBLE_TAP_SECONDS)
+
+    def _fire_single_tap(self, dt):
+        self._pending_ev = None
+        self._last_press = 0.0
+        if self._on_tap:
+            self._on_tap(self.bill, False)
+
+    def _handle_pay(self, *args):
+        if self._on_pay:
+            self._on_pay(self.bill)
 
     def _update_rect(self, *args):
         self.rect.pos = self.pos
@@ -148,16 +219,35 @@ class HistoryScreen(Screen):
         )
         root.add_widget(self.total_label)
 
+        self._detail_popup = None
         self.add_widget(root)
 
     def on_enter(self):
         self.refresh_data()
 
+    def on_leave(self):
+        # 离开页面时取消尚未触发的单击事件，避免弹窗出现在别的页面上
+        self._cancel_pending_taps()
+
+    def _cancel_pending_taps(self):
+        for child in self.bill_list.children:
+            if hasattr(child, 'cancel_pending'):
+                child.cancel_pending()
+
     def refresh_data(self):
         self.search_inp.text = ''
         self._load_bills()
 
+    def _on_pay_bill(self, bill):
+        ok, msg = set_bill_paid(bill['bill_id'], 1)
+        if not ok:
+            show_popup('错误', msg)
+            return
+        self._load_bills()
+        show_popup('已收款', f"账单 #{bill['bill_id']} 已标记为已收款。")
+
     def _load_bills(self, data=None):
+        self._cancel_pending_taps()
         self.bill_list.clear_widgets()
         bills = data if data is not None else get_todays_bills()
 
@@ -172,7 +262,7 @@ class HistoryScreen(Screen):
 
         total = 0.0
         for bill in bills:
-            row = BillRow(bill, on_tap=self._on_bill_tap)
+            row = BillRow(bill, on_tap=self._on_bill_tap, on_pay=self._on_pay_bill)
             self.bill_list.add_widget(row)
             total += float(bill['total_amount'])
 
@@ -184,7 +274,10 @@ class HistoryScreen(Screen):
         else:
             self._load_bills()
 
-    def _on_bill_tap(self, bill):
+    def _on_bill_tap(self, bill, is_double=False):
+        # 单击 / 双击账单行：打开详情弹窗（双击时立即弹出，不会被第一次单击的弹窗吞掉）
+        if self.manager and self.manager.current != self.name:
+            return
         details = get_bill_details(bill['bill_id'])
         if not details:
             show_popup('错误', '未找到账单详情。')
@@ -212,6 +305,11 @@ class HistoryScreen(Screen):
             return lbl
 
         content_grid.add_widget(row_lbl(f"账单 #{info['bill_id']}", size=16, bold=True, color=ACCENT))
+        # 收款状态
+        if bool(info.get('paid')):
+            content_grid.add_widget(row_lbl("状态：已收", color=GREEN, bold=True))
+        else:
+            content_grid.add_widget(row_lbl("状态：未收", color=(1.0, 0.60, 0.10, 1), bold=True))
         content_grid.add_widget(row_lbl(f"日期：{info['bill_date']}  |  时间：{info['bill_time']}"))
         content_grid.add_widget(row_lbl(f"顾客：{info['customer_name']}", bold=True))
         if info.get('phone'):
@@ -348,4 +446,16 @@ class HistoryScreen(Screen):
         btn_edit.bind(on_press=do_edit)
         btn_delete.bind(on_press=do_delete)
         btn_close.bind(on_press=popup.dismiss)
+        if self._detail_popup is not None and self._detail_popup is not popup:
+            try:
+                self._detail_popup.dismiss()
+            except Exception:
+                pass
+        self._detail_popup = popup
+
+        def _clear_detail_popup(*_):
+            if self._detail_popup is popup:
+                self._detail_popup = None
+
+        popup.bind(on_dismiss=_clear_detail_popup)
         popup.open()

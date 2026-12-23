@@ -275,7 +275,9 @@ class RestaurantPOSApp(App):
             self.sm = sm
 
             # 仅添加加载页 —— 没有任何其他内容阻塞首帧渲染
-            sm.add_widget(LoadingScreen(name='loading'))
+            loading = LoadingScreen(name='loading')
+            loading.pos_hint = {'x': 0, 'y': 0}   # 页面始终对齐 ScreenManager，见 _add_screen_to_sm
+            sm.add_widget(loading)
 
             nav = NavBar(screen_manager=sm)
             self.nav = nav
@@ -336,12 +338,24 @@ class RestaurantPOSApp(App):
     # 这样把控件构建分散到不同帧中，让安卓布局引擎在两次添加之间计算尺寸，
     # 避免控件全部堆叠到左上角的问题。
 
+    def _add_screen_to_sm(self, screen):
+        """把页面加入 ScreenManager，并始终对齐到 ScreenManager 当前的位置。
+
+        Kivy 2.3.1 的 FadeTransition 在切页动画期间会把旧页面移出 children，
+        导致 ScreenManager.pos 变化时（底部导航栏出现后 ScreenManager 上移）
+        页面没有跟着移动，仍停在 (0, 0)，页面底部会被底部导航栏盖住。
+        通过 pos_hint 让 FloatLayout 在每次布局时都把页面重新定位到
+        ScreenManager.pos，彻底避免这种错位。
+        """
+        screen.pos_hint = {'x': 0, 'y': 0}
+        self.sm.add_widget(screen)
+
     def _add_billing_screen(self, dt):
         safe_log_startup("帧：添加收银页...")
         try:
             from screens.billing import BillingScreen
             screen = BillingScreen(name='billing')
-            self.sm.add_widget(screen)
+            self._add_screen_to_sm(screen)
             # 下一帧再切换，确保布局引擎先确定控件边界
             Clock.schedule_once(lambda dt: self._switch_to_billing(screen), 0)
         except Exception:
@@ -358,7 +372,7 @@ class RestaurantPOSApp(App):
         safe_log_startup("帧：添加菜单页...")
         try:
             from screens.menu import MenuScreen
-            self.sm.add_widget(MenuScreen(name='menu'))
+            self._add_screen_to_sm(MenuScreen(name='menu'))
         except Exception:
             safe_log_crash(traceback.format_exc())
         Clock.schedule_once(self._add_history_screen, 0)
@@ -367,7 +381,7 @@ class RestaurantPOSApp(App):
         safe_log_startup("帧：添加历史页...")
         try:
             from screens.history import HistoryScreen
-            self.sm.add_widget(HistoryScreen(name='history'))
+            self._add_screen_to_sm(HistoryScreen(name='history'))
         except Exception:
             safe_log_crash(traceback.format_exc())
         Clock.schedule_once(self._add_settings_screen, 0)
@@ -376,7 +390,7 @@ class RestaurantPOSApp(App):
         safe_log_startup("帧：添加设置页...")
         try:
             from screens.settings import SettingsScreen
-            self.sm.add_widget(SettingsScreen(name='settings'))
+            self._add_screen_to_sm(SettingsScreen(name='settings'))
             safe_log_startup("所有页面已就绪。")
         except Exception:
             safe_log_crash(traceback.format_exc())

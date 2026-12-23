@@ -144,6 +144,7 @@ class SettingsScreen(Screen):
 
         self.logo_path = ""
         self.settings = {}
+        # 打印机相关状态（区块已停用，保留属性供保存设置时沿用旧值）
         self.selected_printer_mac = ""
         self.printers_dict = {}
 
@@ -273,35 +274,35 @@ class SettingsScreen(Screen):
         sec_ret.add_widget(self.retention_spinner)
         self.container.add_widget(sec_ret)
 
-        # ── 区块 3：小票打印机 ────────────────────────────────────────────────
-        sec_printer = _make_card()
-        sec_printer.add_widget(Label(
-            text="[font=EmojiFont]🖨[/font]  小票打印机（蓝牙）", markup=True,
-            font_size=dp(14), bold=True, color=ACCENT,
-            size_hint_y=None, height=dp(28), halign='left'
-        ))
-        
-        self.lbl_printer_debug = Label(
-            text="已发现 0 台已配对的蓝牙设备",
-            font_size=dp(11), color=SUBTEXT,
-            size_hint_y=None, height=dp(18), halign='left'
-        )
-        self.lbl_printer_debug.bind(size=self.lbl_printer_debug.setter('text_size'))
-        sec_printer.add_widget(self.lbl_printer_debug)
-        
-        self.btn_select_printer = styled_btn("选择打印机", bg=(0.18, 0.19, 0.23, 1))
-        self.btn_select_printer.bind(on_press=self.open_printer_popup)
-        sec_printer.add_widget(self.btn_select_printer)
-        
-        btn_row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(46), spacing=dp(8))
-
-        btn_test_printer = styled_btn("测试打印机", bg=ACCENT)
-        btn_test_printer.bind(on_press=self.test_printer)
-        btn_row.add_widget(btn_test_printer)
-        
-        sec_printer.add_widget(btn_row)
-        
-        self.container.add_widget(sec_printer)
+        # ── 区块 3：小票打印机（暂时停用，需要时取消注释即可恢复）─────────────
+        # sec_printer = _make_card()
+        # sec_printer.add_widget(Label(
+        #     text="[font=EmojiFont]🖨[/font]  小票打印机（蓝牙）", markup=True,
+        #     font_size=dp(14), bold=True, color=ACCENT,
+        #     size_hint_y=None, height=dp(28), halign='left'
+        # ))
+        #
+        # self.lbl_printer_debug = Label(
+        #     text="已发现 0 台已配对的蓝牙设备",
+        #     font_size=dp(11), color=SUBTEXT,
+        #     size_hint_y=None, height=dp(18), halign='left'
+        # )
+        # self.lbl_printer_debug.bind(size=self.lbl_printer_debug.setter('text_size'))
+        # sec_printer.add_widget(self.lbl_printer_debug)
+        #
+        # self.btn_select_printer = styled_btn("选择打印机", bg=(0.18, 0.19, 0.23, 1))
+        # self.btn_select_printer.bind(on_press=self.open_printer_popup)
+        # sec_printer.add_widget(self.btn_select_printer)
+        #
+        # btn_row = BoxLayout(orientation='horizontal', size_hint_y=None, height=dp(46), spacing=dp(8))
+        #
+        # btn_test_printer = styled_btn("测试打印机", bg=ACCENT)
+        # btn_test_printer.bind(on_press=self.test_printer)
+        # btn_row.add_widget(btn_test_printer)
+        #
+        # sec_printer.add_widget(btn_row)
+        #
+        # self.container.add_widget(sec_printer)
 
         scroll.add_widget(self.container)
         root.add_widget(scroll)
@@ -336,23 +337,27 @@ class SettingsScreen(Screen):
             ret_days = self.settings.get('history_retention_days', 1)
             self.retention_spinner.text = days_map.get(ret_days, '1 天')
 
-            self.printers_dict = printer.get_paired_printers()
-            count = len(self.printers_dict)
-            self.lbl_printer_debug.text = f"已发现 {count} 台已配对的蓝牙设备"
-            
-            self.selected_printer_mac = self.settings.get('printer_mac', '')
-            
-            selected_name = '选择打印机'
-            for name, mac in self.printers_dict.items():
-                if mac == self.selected_printer_mac:
-                    selected_name = f"{name}\n[size=11]{mac}[/size]"
-                    break
-                    
-            if self.selected_printer_mac and selected_name == '选择打印机':
-                selected_name = f"未知打印机\n[size=11]{self.selected_printer_mac}[/size]"
-                
-            self.btn_select_printer.text = selected_name
-            self.btn_select_printer.markup = True
+            # 保存设置时仍会写回 printer_mac，这里先读出来保留原值，避免被清空
+            self.selected_printer_mac = self.settings.get('printer_mac', '') or ''
+
+            # 小票打印机区块已暂时停用，下面加载打印机状态的代码一并注释
+            # self.printers_dict = printer.get_paired_printers()
+            # count = len(self.printers_dict)
+            # self.lbl_printer_debug.text = f"已发现 {count} 台已配对的蓝牙设备"
+            #
+            # self.selected_printer_mac = self.settings.get('printer_mac', '')
+            #
+            # selected_name = '选择打印机'
+            # for name, mac in self.printers_dict.items():
+            #     if mac == self.selected_printer_mac:
+            #         selected_name = f"{name}\n[size=11]{mac}[/size]"
+            #         break
+            #
+            # if self.selected_printer_mac and selected_name == '选择打印机':
+            #     selected_name = f"未知打印机\n[size=11]{self.selected_printer_mac}[/size]"
+            #
+            # self.btn_select_printer.text = selected_name
+            # self.btn_select_printer.markup = True
 
     # ── 操作 ──────────────────────────────────────────────────────────────────
 
