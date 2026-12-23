@@ -83,7 +83,7 @@ def generate_receipt(bill_id, bill_date, bill_time, customer_info, items, subtot
     logo_exists = logo_path and os.path.exists(logo_path)
     logo_h = 90 if logo_exists else 0
     base_h = 360
-    items_h = len(items) * 15
+    items_h = sum(25 if (it.get('note') or '').strip() else 15 for it in items)
     charges_h = 0
     if float(delivery_charge) > 0: charges_h += 13
     if float(service_charge) > 0: charges_h += 13
@@ -182,6 +182,13 @@ def generate_receipt(bill_id, bill_date, bill_time, customer_info, items, subtot
         c.drawString(width - 54, y, str(item['quantity']))
         c.drawRightString(width - margin, y, f"{item['subtotal']:.0f}")
         y -= 13
+        # 菜品备注：另起一行缩进显示
+        note = (item.get('note') or '').strip()
+        if note:
+            c.setFont(font, 6)
+            c.drawString(margin + 8, y, _truncate(f"备注：{note}", usable_w - 8, font, 6))
+            c.setFont(font, 7)
+            y -= 10
 
     y -= 4
     c.setDash(2, 2)

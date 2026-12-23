@@ -12,7 +12,7 @@ from kivy.clock import Clock
 from kivy.graphics import Color, RoundedRectangle, Rectangle, Line
 
 import os
-from database.db import get_menu_items, get_settings, save_bill
+from database.db import get_menu_items, get_settings, save_bill, get_bill_details, update_bill
 from receipt import generate_receipt
 import printer
 
@@ -125,30 +125,49 @@ def show_popup(title, message):
 # ─── 订单明细行控件 ─────────────────────────────────────────────────────────────
 
 class OrderItemRow(BoxLayout):
-    def __init__(self, item_data, on_qty_change, on_remove, **kwargs):
+    def __init__(self, item_data, on_qty_change, on_remove, on_note_edit=None, **kwargs):
         super().__init__(orientation='horizontal', size_hint_y=None,
                          height=dp(56), spacing=dp(6), **kwargs)
         self.item_data = item_data
+        if on_note_edit is None:
+            on_note_edit = lambda *_: None
 
         with self.canvas.before:
             Color(*ROW_BG)
             self._bg_rect = RoundedRectangle(pos=self.pos, size=self.size, radius=[dp(8)])
         self.bind(pos=self._update_bg, size=self._update_bg)
 
-        text_box = BoxLayout(orientation='vertical', size_hint_x=0.45, padding=[dp(6), dp(4)])
+        text_box = BoxLayout(orientation='vertical', size_hint_x=0.40, padding=[dp(6), dp(2)], spacing=0)
+
+        top_row = BoxLayout(orientation='horizontal', size_hint_y=0.6)
         name_lbl = Label(
             text=item_data['item_name'], font_size=dp(13), bold=True, color=TEXT,
-            halign='left', valign='middle', size_hint_y=0.6, shorten=True, shorten_from='right'
+            halign='left', valign='middle', shorten=True, shorten_from='right'
         )
         name_lbl.bind(size=name_lbl.setter('text_size'))
+        top_row.add_widget(name_lbl)
 
+        # 备注按钮：点击弹出输入框，填写后显示在菜名下方并随小票打印
+        btn_note = RoundedButton(
+            text='备注' if not item_data.get('note') else '改备注',
+            bg_color=CARD, radius=4, size_hint_x=None, width=dp(40), height=dp(24),
+            pos_hint={'center_y': 0.5}, font_size=dp(10), bold=False, color=SUBTEXT
+        )
+        btn_note.bind(on_press=lambda *_: on_note_edit(item_data))
+        top_row.add_widget(btn_note)
+        text_box.add_widget(top_row)
+
+        note = (item_data.get('note') or '').strip()
+        info_text = f"单价 ¥{item_data['price']:.0f}"
+        if note:
+            info_text += f"  ·  {note}"
         price_lbl = Label(
-            text=f"单价 ¥{item_data['price']:.0f}", font_size=dp(11), color=SUBTEXT,
-            halign='left', valign='middle', size_hint_y=0.4
+            text=info_text, font_size=dp(11),
+            color=(1.0, 0.75, 0.30, 1) if note else SUBTEXT,
+            halign='left', valign='middle', size_hint_y=0.4,
+            shorten=True, shorten_from='right'
         )
         price_lbl.bind(size=price_lbl.setter('text_size'))
-
-        text_box.add_widget(name_lbl)
         text_box.add_widget(price_lbl)
         self.add_widget(text_box)
 
@@ -246,6 +265,10 @@ class BillingScreen(Screen):
         self.grand_total = 0.0
         self.menu_data = []
         self.settings = {}
+        # 正在修改的历史账单编号；None 表示新建账单
+        self.editing_bill_id = None
+        self.editing_bill_date = None
+        self.editing_bill_time = None
 
         # ── 根布局 ────────────────────────────────────────────────────────────
         # 根布局从上到下依次添加 4 层：
@@ -295,7 +318,7 @@ class BillingScreen(Screen):
         # ══════════════════════════════════════════════════════════════════════
         left_panel = BoxLayout(orientation='vertical', size_hint_x=0.5, spacing=dp(6))
 
-        # ── 1. 顾客信息（可折叠）──────────────────────────────────────────
+        # ── 1. 顾客信息（可折叠；只保留顾客姓名/桌号一个输入框）────────────
         cust_box = BoxLayout(orientation='vertical', size_hint_y=None, spacing=dp(4))
         cust_box.bind(minimum_height=cust_box.setter('height'))
         with cust_box.canvas.before:
@@ -323,12 +346,9 @@ class BillingScreen(Screen):
 
         self.cust_inputs = GridLayout(cols=1, size_hint_y=None, spacing=dp(4), padding=[dp(8), dp(4)])
         self.cust_inputs.bind(minimum_height=self.cust_inputs.setter('height'))
-        self.inp_name    = styled_input('顾客姓名')
-        self.inp_phone   = styled_input('手机号（11 位）', input_type='number')
-        self.inp_address = styled_input('地址')
+        # 只保留一个输入框：顾客姓名（实际当桌号用，如“9号桌”）
+        self.inp_name    = styled_input('顾客姓名 / 桌号')
         self.cust_inputs.add_widget(self.inp_name)
-        self.cust_inputs.add_widget(self.inp_phone)
-        self.cust_inputs.add_widget(self.inp_address)
         self.cust_inputs.height = 0
         self.cust_inputs.opacity = 0
         self.cust_inputs.disabled = True
@@ -465,15 +485,33 @@ class BillingScreen(Screen):
         btn_clear.bind(on_press=lambda *_: self.clear_form())
         button_row.add_widget(btn_clear)
 
-        btn_save_bill = RoundedButton(
-            text='保存并打印', bg_color=ACCENT2,
+        self.btn_save_bill = RoundedButton(
+            text='保存', bg_color=ACCENT2,
             size_hint_x=0.65, size_hint_y=None, height=dp(40),
             font_size=dp(13), bold=True
         )
-        btn_save_bill.bind(on_press=lambda *_: self.process_save_bill())
-        button_row.add_widget(btn_save_bill)
-        
+        self.btn_save_bill.bind(on_press=lambda *_: self.process_save_bill())
+        button_row.add_widget(self.btn_save_bill)
+
         order_panel.add_widget(button_row)
+
+        # ── 编辑历史账单时的提示条（平时隐藏）──────────────────────────────
+        self.edit_bar = BoxLayout(orientation='horizontal', size_hint_y=None,
+                                  height=0, opacity=0, disabled=True, spacing=dp(6))
+        self.lbl_edit_bar = Label(
+            text='', font_size=dp(11), color=(1.0, 0.75, 0.30, 1),
+            halign='left', valign='middle', shorten=True, shorten_from='right'
+        )
+        self.lbl_edit_bar.bind(size=self.lbl_edit_bar.setter('text_size'))
+        btn_cancel_edit = Button(
+            text='取消修改', size_hint_x=None, width=dp(70),
+            background_normal='', background_color=(0, 0, 0, 0), color=DANGER,
+            font_size=dp(11), bold=True
+        )
+        btn_cancel_edit.bind(on_press=lambda *_: self.cancel_edit_bill())
+        self.edit_bar.add_widget(self.lbl_edit_bar)
+        self.edit_bar.add_widget(btn_cancel_edit)
+        order_panel.add_widget(self.edit_bar)
 
         # ── 5. 底部留白（确保按钮不贴住底部导航栏）─────────────────────────
         order_panel.add_widget(Label(size_hint_y=None, height=dp(80)))
@@ -491,19 +529,6 @@ class BillingScreen(Screen):
         self.refresh_data()
         self._refresh_order_list()
 
-    def refresh_data(self):
-        self.settings = get_settings()
-        rest_name = self.settings.get('restaurant_name', '点餐收银')
-        self.title_label.text = f'[b]{rest_name}[/b]'
-        self.menu_data = get_menu_items()
-
-        self.inp_delivery.text = str(self.settings.get('default_delivery_charge', 0.0))
-        self.inp_service.text = str(self.settings.get('default_service_charge', 0.0))
-
-        self.lbl_total_items.text = f"菜品总数：{len(self.menu_data)}"
-
-        self._build_menu_grid(self.menu_data)
-
     def _on_grid_width(self, instance, width):
         if width > dp(240):
             instance.cols = 2
@@ -512,7 +537,7 @@ class BillingScreen(Screen):
 
     def toggle_customer_info(self, *args):
         if self.cust_inputs.height == 0:
-            self.cust_inputs.height = dp(120)
+            self.cust_inputs.height = dp(48)
             self.cust_inputs.opacity = 1
             self.cust_inputs.disabled = False
             self.btn_toggle_cust.text = '收起'
@@ -523,6 +548,42 @@ class BillingScreen(Screen):
             self.cust_inputs.disabled = True
             self.btn_toggle_cust.text = '展开'
             self.title_cust.text = '[b]顾客信息[/b]（散客）'
+
+    def _expand_customer_info(self):
+        self.cust_inputs.height = dp(48)
+        self.cust_inputs.opacity = 1
+        self.cust_inputs.disabled = False
+        self.btn_toggle_cust.text = '收起'
+        self.title_cust.text = '[b]顾客信息[/b]'
+
+    # ── 菜品备注 ──────────────────────────────────────────────────────────────
+    def _edit_item_note(self, item_data):
+        content = BoxLayout(orientation='vertical', padding=dp(12), spacing=dp(8))
+        content.add_widget(Label(
+            text=f"为「{item_data['item_name']}」填写备注（如：不要辣、少冰）",
+            color=TEXT, font_size=dp(12), halign='left', valign='middle',
+            size_hint_y=None, height=dp(30)
+        ))
+        inp = styled_input('留空表示清除备注')
+        inp.text = item_data.get('note', '') or ''
+        content.add_widget(inp)
+        btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+        btn_ok = styled_btn('确定', bg=ACCENT)
+        btn_cancel = styled_btn('取消', bg=(0.35, 0.35, 0.40, 1))
+        btn_row.add_widget(btn_ok)
+        btn_row.add_widget(btn_cancel)
+        content.add_widget(btn_row)
+        p = Popup(title='菜品备注', content=content, size_hint=(0.85, None), height=dp(220),
+                  background_color=CARD, title_color=TEXT, separator_color=ACCENT)
+
+        def confirm(*_):
+            item_data['note'] = inp.text.strip()
+            p.dismiss()
+            self._refresh_order_list()
+
+        btn_ok.bind(on_press=confirm)
+        btn_cancel.bind(on_press=p.dismiss)
+        p.open()
 
     def _on_menu_search_change(self, instance, text):
         Clock.unschedule(self._do_menu_search)
@@ -554,7 +615,8 @@ class BillingScreen(Screen):
     def _add_to_order(self, item, qty):
         subtotal = item['price'] * qty
         for existing in self.current_items:
-            if existing['item_name'] == item['item_name']:
+            # 只有同名且都没有备注时才合并；带备注的菜品单独成行
+            if existing['item_name'] == item['item_name'] and not (existing.get('note') or '').strip():
                 existing['quantity'] += qty
                 existing['subtotal'] += subtotal
                 self._refresh_order_list()
@@ -563,25 +625,23 @@ class BillingScreen(Screen):
             'item_name': item['item_name'],
             'price': item['price'],
             'quantity': qty,
-            'subtotal': subtotal
+            'subtotal': subtotal,
+            'note': ''
         })
         self._refresh_order_list()
 
     def _change_item_qty(self, item_data, delta):
-        for existing in self.current_items:
-            if existing['item_name'] == item_data['item_name']:
-                new_qty = existing['quantity'] + delta
-                if new_qty <= 0:
-                    self._remove_from_order(item_data)
-                else:
-                    existing['quantity'] = new_qty
-                    existing['subtotal'] = existing['price'] * new_qty
-                    self._refresh_order_list()
-                return
+        new_qty = item_data['quantity'] + delta
+        if new_qty <= 0:
+            self._remove_from_order(item_data)
+        else:
+            item_data['quantity'] = new_qty
+            item_data['subtotal'] = item_data['price'] * new_qty
+            self._refresh_order_list()
 
     def _remove_from_order(self, item_data):
         self.current_items = [i for i in self.current_items
-                              if i['item_name'] != item_data['item_name']]
+                              if i is not item_data]
         self._refresh_order_list()
 
     def _on_charge_change(self, instance, text):
@@ -601,7 +661,9 @@ class BillingScreen(Screen):
             self.order_list.add_widget(lbl_empty)
         else:
             for item in self.current_items:
-                row = OrderItemRow(item, on_qty_change=self._change_item_qty, on_remove=self._remove_from_order)
+                row = OrderItemRow(item, on_qty_change=self._change_item_qty,
+                                   on_remove=self._remove_from_order,
+                                   on_note_edit=self._edit_item_note)
                 self.order_list.add_widget(row)
 
         try:
@@ -619,37 +681,113 @@ class BillingScreen(Screen):
     def clear_form(self):
         """清空当前订单。仅在用户明确点击清空时调用。"""
         self.inp_name.text = ''
-        self.inp_phone.text = ''
-        self.inp_address.text = ''
         self.current_items = []
         self.cust_inputs.height = 0
         self.cust_inputs.opacity = 0
         self.cust_inputs.disabled = True
         self.btn_toggle_cust.text = '展开'
         self.title_cust.text = '[b]顾客信息[/b]（散客）'
+        self._exit_edit_mode()
         self._refresh_order_list()
+
+    # ── 历史账单编辑模式 ──────────────────────────────────────────────────────
+    def load_bill_for_edit(self, bill_id):
+        """从数据库载入一张历史账单进入“修改模式”。返回是否成功。"""
+        details = get_bill_details(bill_id)
+        if not details:
+            show_popup('错误', '未找到该账单。')
+            return False
+        info = details['info']
+        self.editing_bill_id = bill_id
+        self.editing_bill_date = info.get('bill_date', '')
+        self.editing_bill_time = info.get('bill_time', '')
+
+        # 还原顾客姓名（桌号）并展开顾客信息输入框
+        name = (info.get('customer_name') or '').strip()
+        self.inp_name.text = '' if name == '散客' else name
+        self._expand_customer_info()
+
+        # 还原菜品明细（含备注）
+        self.current_items = []
+        for it in details['items']:
+            self.current_items.append({
+                'item_name': it['item_name'],
+                'price': float(it['price']),
+                'quantity': int(it['quantity']),
+                'subtotal': float(it['subtotal']),
+                'note': it.get('note', '') or ''
+            })
+
+        # 还原费用（设置输入框时先解除联动，最后统一刷新）
+        self.inp_delivery.unbind(text=self._on_charge_change)
+        self.inp_service.unbind(text=self._on_charge_change)
+        self.inp_delivery.text = str(info.get('delivery_charge', 0.0))
+        self.inp_service.text = str(info.get('service_charge', 0.0))
+        self.inp_delivery.bind(text=self._on_charge_change)
+        self.inp_service.bind(text=self._on_charge_change)
+
+        # 界面进入修改模式
+        self.btn_save_bill.text = '保存修改'
+        self.edit_bar.height = dp(30)
+        self.edit_bar.opacity = 1
+        self.edit_bar.disabled = False
+        self.lbl_edit_bar.text = f'正在修改账单 #{bill_id}（{self.editing_bill_date} {self.editing_bill_time}）'
+
+        self._refresh_order_list()
+        return True
+
+    def _exit_edit_mode(self):
+        self.editing_bill_id = None
+        self.editing_bill_date = None
+        self.editing_bill_time = None
+        if hasattr(self, 'btn_save_bill'):
+            self.btn_save_bill.text = '保存'
+        if hasattr(self, 'edit_bar'):
+            self.edit_bar.height = 0
+            self.edit_bar.opacity = 0
+            self.edit_bar.disabled = True
+            self.lbl_edit_bar.text = ''
+
+    def cancel_edit_bill(self):
+        """退出修改模式并恢复到新建账单的默认费用。"""
+        self._exit_edit_mode()
+        self.clear_form()
+        self.refresh_data()
+        self.inp_delivery.text = str(self.settings.get('default_delivery_charge', 0.0))
+        self.inp_service.text = str(self.settings.get('default_service_charge', 0.0))
+        show_popup('已取消', '已退出修改模式，未保存任何更改。')
+
+    def refresh_data(self):
+        self.settings = get_settings()
+        rest_name = self.settings.get('restaurant_name', '点餐收银')
+        self.title_label.text = f'[b]{rest_name}[/b]'
+        self.menu_data = get_menu_items()
+
+        # 修改历史账单时，不要用默认费用覆盖账单里的费用
+        if self.editing_bill_id is None:
+            self.inp_delivery.text = str(self.settings.get('default_delivery_charge', 0.0))
+            self.inp_service.text = str(self.settings.get('default_service_charge', 0.0))
+
+        self.lbl_total_items.text = f"菜品总数：{len(self.menu_data)}"
+
+        self._build_menu_grid(self.menu_data)
 
     def _validate_and_collect(self):
         if not self.current_items:
             show_popup('空账单', '请至少添加一道菜品。')
             return None
-        cust_name  = self.inp_name.text.strip() or '散客'
-        cust_phone = self.inp_phone.text.strip()
-        cust_addr  = self.inp_address.text.strip()
-        if cust_phone and (not cust_phone.isdigit() or len(cust_phone) != 11):
-            show_popup('校验错误', '手机号必须为 11 位数字。')
-            return None
-        return cust_name, cust_phone, cust_addr
+        cust_name = self.inp_name.text.strip() or '散客'
+        # 手机号、地址输入框已移除；保留旧字段为空串以兼容数据库结构
+        return cust_name, '', ''
 
     def process_save_bill(self, silent=False):
         """
-        保存并打印账单流程：
+        保存账单流程（小票生成/打印功能暂时停用，相关代码保留供后续恢复）：
           1. 校验输入
-          2. 保存到 SQLite 数据库
-          3. 在 Documents/RestaurantPOS/Receipts/ 下生成 PDF 小票
-          4. 通过蓝牙发送到热敏打印机
-          5. 显示成功/错误弹窗
+          2. 保存到 SQLite 数据库（新建或更新已有账单）
+          3. 显示成功/错误弹窗
         不会清空订单 —— 只有 clear_form() 才清空。
+        若处于“修改模式”（editing_bill_id 非空），则更新原账单。
         """
         data = self._validate_and_collect()
         if not data:
@@ -664,50 +802,74 @@ class BillingScreen(Screen):
             return None
 
         try:
-            bill_id, bill_date, bill_time = save_bill(
-                cust_name, cust_phone, cust_addr,
-                self.current_items, self.subtotal_amount,
-                delivery_charge=del_charge, service_charge=srv_charge
-            )
+            is_edit = self.editing_bill_id is not None
+            if is_edit:
+                ok, msg = update_bill(
+                    self.editing_bill_id, cust_name, self.current_items,
+                    self.subtotal_amount,
+                    delivery_charge=del_charge, service_charge=srv_charge
+                )
+                if not ok:
+                    show_popup('错误', msg)
+                    return None
+                bill_id = self.editing_bill_id
+                bill_date = self.editing_bill_date
+                bill_time = self.editing_bill_time
+            else:
+                bill_id, bill_date, bill_time = save_bill(
+                    cust_name, cust_phone, cust_addr,
+                    self.current_items, self.subtotal_amount,
+                    delivery_charge=del_charge, service_charge=srv_charge
+                )
 
-            cust_info = {'customer_name': cust_name, 'phone': cust_phone, 'address': cust_addr}
-            filepath = generate_receipt(
-                bill_id, bill_date, bill_time,
-                cust_info, self.current_items,
-                self.subtotal_amount, self.grand_total, self.settings,
-                delivery_charge=del_charge, service_charge=srv_charge
-            )
-            
-            pdf_saved = os.path.exists(filepath)
-
+            # ── 小票生成 / 蓝牙打印：暂时停用（需要时取消注释即可恢复）────────
+            # 注意：恢复时取消下面对应的外层注释，内层逻辑保持原样即可；
+            # 小票打印功能当前用不到，先只保存账单到数据库。
             if not silent:
-                printer_mac = self.settings.get('printer_mac', '')
-                if not printer_mac:
-                    msg = f"账单 #{bill_id} 已保存。\nPDF 已生成至：\n{filepath}\n\n设置中尚未选择打印机。"
-                    if not pdf_saved:
-                        msg += "\n警告：PDF 文件可能未正确保存。"
-                    show_popup('账单已保存（未配置打印机）', msg)
-                else:
-                    success, error_msg = printer.print_bill(
-                        printer_mac, bill_id, bill_date, bill_time,
-                        cust_info, self.current_items,
-                        self.subtotal_amount, self.grand_total, self.settings,
-                        delivery_charge=del_charge, service_charge=srv_charge
-                    )
-                    
-                    if success:
-                        msg = f"账单 #{bill_id} 已保存并打印。\nPDF 位置：\n{filepath}"
-                        if not pdf_saved:
-                            msg += "\n警告：PDF 文件可能未正确保存。"
-                        show_popup('成功', msg)
-                    else:
-                        msg = f"账单 #{bill_id} 已保存。\nPDF 位置：\n{filepath}\n\n打印机错误：\n{error_msg}"
-                        show_popup('打印机错误', msg)
+                verb = '已更新' if is_edit else '已保存'
+                show_popup(f'账单{verb}', f"账单 #{bill_id} {verb}。")
+
+            # cust_info = {'customer_name': cust_name, 'phone': cust_phone, 'address': cust_addr}
+            # filepath = generate_receipt(
+            #     bill_id, bill_date, bill_time,
+            #     cust_info, self.current_items,
+            #     self.subtotal_amount, self.grand_total, self.settings,
+            #     delivery_charge=del_charge, service_charge=srv_charge
+            # )
+            #
+            # pdf_saved = os.path.exists(filepath)
+            #
+            # if not silent:
+            #     printer_mac = self.settings.get('printer_mac', '')
+            #     done_word = '已更新并打印' if is_edit else '已保存并打印'
+            #     if not printer_mac:
+            #         verb = '已更新' if is_edit else '已保存'
+            #         msg = f"账单 #{bill_id} {verb}。\nPDF 已生成至：\n{filepath}\n\n设置中尚未选择打印机。"
+            #         if not pdf_saved:
+            #             msg += "\n警告：PDF 文件可能未正确保存。"
+            #         show_popup(f'账单{verb}（未配置打印机）', msg)
+            #     else:
+            #         success, error_msg = printer.print_bill(
+            #             printer_mac, bill_id, bill_date, bill_time,
+            #             cust_info, self.current_items,
+            #             self.subtotal_amount, self.grand_total, self.settings,
+            #             delivery_charge=del_charge, service_charge=srv_charge
+            #         )
+            #
+            #         if success:
+            #             msg = f"账单 #{bill_id} {done_word}。\nPDF 位置：\n{filepath}"
+            #             if not pdf_saved:
+            #                 msg += "\n警告：PDF 文件可能未正确保存。"
+            #             show_popup('成功', msg)
+            #         else:
+            #             verb = '已更新' if is_edit else '已保存'
+            #             msg = f"账单 #{bill_id} {verb}。\nPDF 位置：\n{filepath}\n\n打印机错误：\n{error_msg}"
+            #             show_popup('打印机错误', msg)
 
             return bill_id, bill_date, bill_time, cust_name, cust_phone, cust_addr, del_charge, srv_charge
 
         except Exception as e:
             import traceback
             traceback.print_exc()
-            show_popup('错误', f'保存或生成小票失败：\n{e}')
+            show_popup('错误', f'保存账单失败：\n{e}')
             return None

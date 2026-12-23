@@ -11,7 +11,7 @@ from kivy.graphics import Color, Rectangle, RoundedRectangle
 
 from database.db import (
     get_todays_bills, search_todays_bills,
-    get_bill_details, get_settings
+    get_bill_details, get_settings, delete_bill
 )
 from receipt import generate_receipt
 
@@ -201,12 +201,12 @@ class HistoryScreen(Screen):
                                   size_hint_y=None, padding=dp(12))
         content_grid.bind(minimum_height=content_grid.setter('height'))
 
-        def row_lbl(txt, size=13, bold=False, color=TEXT):
+        def row_lbl(txt, size=13, bold=False, color=TEXT, height=None):
             lbl = Label(
                 text=f'[b]{txt}[/b]' if bold else txt,
                 markup=bold, color=color,
                 font_size=dp(size), halign='left', valign='middle',
-                size_hint_y=None, height=dp(28)
+                size_hint_y=None, height=dp(height) if height else dp(28)
             )
             lbl.bind(size=lbl.setter('text_size'))
             return lbl
@@ -227,8 +227,13 @@ class HistoryScreen(Screen):
 
         # 明细
         for i, it in enumerate(items, 1):
+            note = (it.get('note') or '').strip()
+            line = f"{i}. {it['item_name']}  ¥{it['price']:.0f} × {it['quantity']} = ¥{it['subtotal']:.0f}"
+            if note:
+                line += f"\n     备注：{note}"
             content_grid.add_widget(row_lbl(
-                f"{i}. {it['item_name']}  ¥{it['price']:.0f} × {it['quantity']} = ¥{it['subtotal']:.0f}"
+                line, color=(1.0, 0.75, 0.30, 1) if note else TEXT,
+                height=52 if note else 28
             ))
 
         content_grid.add_widget(Label(
@@ -253,11 +258,16 @@ class HistoryScreen(Screen):
         outer = BoxLayout(orientation='vertical', spacing=dp(8), padding=(0, 0, 0, dp(8)))
         outer.add_widget(scroll)
 
-        btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8),
+        btn_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(6),
                             padding=(dp(8), 0))
-        btn_reprint = styled_btn('[font=EmojiFont]🖨[/font] 补打小票', bg=GREEN, markup=True)
-        btn_close   = styled_btn('关闭', bg=(0.35, 0.35, 0.40, 1))
-        btn_row.add_widget(btn_reprint)
+        # 小票补打功能暂时停用（需要时取消注释即可恢复）
+        # btn_reprint = styled_btn('[font=EmojiFont]🖨[/font] 补打', bg=GREEN, markup=True)
+        btn_edit     = styled_btn('修改', bg=ACCENT)
+        btn_delete   = styled_btn('删除', bg=DANGER)
+        btn_close    = styled_btn('关闭', bg=(0.35, 0.35, 0.40, 1))
+        # btn_row.add_widget(btn_reprint)
+        btn_row.add_widget(btn_edit)
+        btn_row.add_widget(btn_delete)
         btn_row.add_widget(btn_close)
         outer.add_widget(btn_row)
 
@@ -270,26 +280,72 @@ class HistoryScreen(Screen):
             separator_color=ACCENT
         )
 
-        def do_reprint(*_):
-            settings = get_settings()
-            cust_info = {
-                'customer_name': info['customer_name'],
-                'phone': info.get('phone', ''),
-                'address': info.get('address', '')
-            }
-            try:
-                filepath = generate_receipt(
-                    info['bill_id'], info['bill_date'], info['bill_time'],
-                    cust_info, items, info.get('subtotal_amount', info['total_amount']),
-                    info['total_amount'], settings,
-                    delivery_charge=info.get('delivery_charge', 0),
-                    service_charge=info.get('service_charge', 0)
-                )
-                popup.dismiss()
-                show_popup('小票已保存', f'小票已保存至：\n{filepath}')
-            except Exception as e:
-                show_popup('错误', f'生成小票失败：\n{e}')
+        # 小票补打功能暂时停用：生成 PDF 小票的代码先保留，恢复时取消注释并绑定按钮即可
+        # def do_reprint(*_):
+        #     settings = get_settings()
+        #     cust_info = {
+        #         'customer_name': info['customer_name'],
+        #         'phone': info.get('phone', ''),
+        #         'address': info.get('address', '')
+        #     }
+        #     try:
+        #         filepath = generate_receipt(
+        #             info['bill_id'], info['bill_date'], info['bill_time'],
+        #             cust_info, items, info.get('subtotal_amount', info['total_amount']),
+        #             info['total_amount'], settings,
+        #             delivery_charge=info.get('delivery_charge', 0),
+        #             service_charge=info.get('service_charge', 0)
+        #         )
+        #         popup.dismiss()
+        #         show_popup('小票已保存', f'小票已保存至：\n{filepath}')
+        #     except Exception as e:
+        #         show_popup('错误', f'生成小票失败：\n{e}')
 
-        btn_reprint.bind(on_press=do_reprint)
+        def do_edit(*_):
+            from kivy.app import App
+            app = App.get_running_app()
+            if not app or not app.sm.has_screen('billing'):
+                show_popup('错误', '收银页尚未就绪，请稍后再试。')
+                return
+            billing = app.sm.get_screen('billing')
+            popup.dismiss()
+            if billing.load_bill_for_edit(info['bill_id']):
+                app.sm.current = 'billing'
+                show_popup('修改账单', f'账单 #{info["bill_id"]} 已载入收银页，\n修改后点击“保存修改”即可保存。')
+
+        def do_delete(*_):
+            # 删除前二次确认
+            c = BoxLayout(orientation='vertical', padding=dp(16), spacing=dp(10))
+            c.add_widget(Label(
+                text=f"确定删除账单 #{info['bill_id']}（{info['customer_name']}，¥{info['total_amount']:.2f}）？\n删除后无法恢复。",
+                color=TEXT, font_size=dp(13), halign='center', valign='middle',
+                size_hint_y=None, height=dp(60)
+            ))
+            b_row = BoxLayout(size_hint_y=None, height=dp(46), spacing=dp(8))
+            b_yes = styled_btn('确认删除', bg=DANGER)
+            b_no  = styled_btn('取消', bg=(0.35, 0.35, 0.40, 1))
+            b_row.add_widget(b_yes)
+            b_row.add_widget(b_no)
+            c.add_widget(b_row)
+            confirm = Popup(title='确认删除', content=c, size_hint=(0.85, None), height=dp(200),
+                            background_color=CARD, title_color=TEXT, separator_color=DANGER)
+
+            def do_confirm(*_):
+                ok, msg = delete_bill(info['bill_id'])
+                confirm.dismiss()
+                if ok:
+                    popup.dismiss()
+                    self._load_bills()
+                    show_popup('已删除', msg)
+                else:
+                    show_popup('错误', msg)
+
+            b_yes.bind(on_press=do_confirm)
+            b_no.bind(on_press=confirm.dismiss)
+            confirm.open()
+
+        # btn_reprint.bind(on_press=do_reprint)   # 小票补打暂时停用
+        btn_edit.bind(on_press=do_edit)
+        btn_delete.bind(on_press=do_delete)
         btn_close.bind(on_press=popup.dismiss)
         popup.open()

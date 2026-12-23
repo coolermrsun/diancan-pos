@@ -122,9 +122,15 @@ def initialize_database():
                 price REAL,
                 quantity INTEGER,
                 subtotal REAL,
+                note TEXT DEFAULT '',
                 FOREIGN KEY(bill_id) REFERENCES Bills(bill_id) ON DELETE CASCADE
             )
         """)
+
+        # 迁移 BillItems：新增菜品备注列
+        cols = [row[1] for row in c.execute("PRAGMA table_info(BillItems)").fetchall()]
+        if 'note' not in cols:
+            c.execute("ALTER TABLE BillItems ADD COLUMN note TEXT DEFAULT ''")
 
         c.execute("""
             CREATE TABLE IF NOT EXISTS LastCleanup (
@@ -293,8 +299,9 @@ def save_bill(customer_name, phone, address, items, subtotal_amount, delivery_ch
 
         for item in items:
             c.execute(
-                "INSERT INTO BillItems (bill_id, item_name, price, quantity, subtotal) VALUES (?, ?, ?, ?, ?)",
-                (bill_id, item['item_name'], item['price'], item['quantity'], item['subtotal'])
+                "INSERT INTO BillItems (bill_id, item_name, price, quantity, subtotal, note) VALUES (?, ?, ?, ?, ?, ?)",
+                (bill_id, item['item_name'], item['price'], item['quantity'], item['subtotal'],
+                 (item.get('note') or '').strip())
             )
 
         # 新建账单时自动清理历史数据
@@ -305,6 +312,68 @@ def save_bill(customer_name, phone, address, items, subtotal_amount, delivery_ch
     except Exception as e:
         conn.rollback()
         raise e
+    finally:
+        conn.close()
+
+
+def update_bill(bill_id, customer_name, items, subtotal_amount, delivery_charge=0.0, service_charge=0.0):
+    """
+    修改已有账单：更新顾客名称、金额、明细（含菜品备注）。保留原单号、日期和时间。
+    返回：(success: bool, message: str)
+    """
+    total_amount = float(subtotal_amount) + float(delivery_charge) + float(service_charge)
+    conn = get_connection()
+    try:
+        c = conn.cursor()
+        c.execute("SELECT customer_id FROM Bills WHERE bill_id=?", (bill_id,))
+        row = c.fetchone()
+        if not row:
+            return False, "账单不存在。"
+        customer_id = row['customer_id']
+
+        c.execute("UPDATE Customers SET customer_name=? WHERE id=?", (customer_name, customer_id))
+        c.execute(
+            "UPDATE Bills SET subtotal_amount=?, delivery_charge=?, service_charge=?, total_amount=? WHERE bill_id=?",
+            (float(subtotal_amount), float(delivery_charge), float(service_charge), total_amount, bill_id)
+        )
+        c.execute("DELETE FROM BillItems WHERE bill_id=?", (bill_id,))
+        for item in items:
+            c.execute(
+                "INSERT INTO BillItems (bill_id, item_name, price, quantity, subtotal, note) VALUES (?, ?, ?, ?, ?, ?)",
+                (bill_id, item['item_name'], item['price'], item['quantity'], item['subtotal'],
+                 (item.get('note') or '').strip())
+            )
+        conn.commit()
+        return True, f"账单 #{bill_id} 已更新。"
+    except Exception as e:
+        conn.rollback()
+        return False, str(e)
+    finally:
+        conn.close()
+
+
+def delete_bill(bill_id):
+    """删除账单及其明细；若顾客记录已无账单引用则一并删除。返回 (success, message)。"""
+    conn = get_connection()
+    try:
+        c = conn.cursor()
+        c.execute("SELECT customer_id FROM Bills WHERE bill_id=?", (bill_id,))
+        row = c.fetchone()
+        if not row:
+            return False, "账单不存在。"
+        customer_id = row['customer_id']
+
+        c.execute("DELETE FROM BillItems WHERE bill_id=?", (bill_id,))
+        c.execute("DELETE FROM Bills WHERE bill_id=?", (bill_id,))
+        c.execute(
+            "DELETE FROM Customers WHERE id=? AND id NOT IN (SELECT DISTINCT customer_id FROM Bills)",
+            (customer_id,)
+        )
+        conn.commit()
+        return True, f"账单 #{bill_id} 已删除。"
+    except Exception as e:
+        conn.rollback()
+        return False, str(e)
     finally:
         conn.close()
 
@@ -363,7 +432,7 @@ def get_bill_details(bill_id):
             return None
 
         c.execute("""
-            SELECT item_name, price, quantity, subtotal
+            SELECT item_name, price, quantity, subtotal, COALESCE(note, '') AS note
             FROM BillItems WHERE bill_id = ?
         """, (bill_id,))
         items = c.fetchall()

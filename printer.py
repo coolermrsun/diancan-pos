@@ -236,6 +236,11 @@ def print_bill(mac_address, bill_id, bill_date, bill_time, customer_info, items,
             data += _enc(line1 + "\n")
             data += _enc(f"  {qty_price}\n")
 
+        # 菜品备注：缩进另起一行
+        note = (item.get('note') or '').strip()
+        if note:
+            data += _enc("  备注：" + _fit(note, 26) + "\n")
+
     data += b"-" * 32 + b"\n"
 
     # 小计与附加费
